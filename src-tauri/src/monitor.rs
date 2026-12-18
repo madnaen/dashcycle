@@ -1,8 +1,11 @@
 use serde::Serialize;
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    webview::WebviewBuilder, window::WindowBuilder, AppHandle, LogicalPosition, LogicalSize,
+    Manager, WebviewUrl, WebviewWindowBuilder,
+};
 
 pub const DISPLAY_WINDOW_LABEL: &str = "display";
-pub const DISPLAY_LABELS: [&str; 4] = ["display", "display-1", "display-2", "display-3"];
+pub const DISPLAY_LABELS: [&str; 4] = ["display-0", "display-1", "display-2", "display-3"];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MonitorInfo {
@@ -66,33 +69,43 @@ pub fn open_display_window(
         .ok_or_else(|| "No monitors available".to_string())?;
 
     let layout_mode = layout.as_deref().unwrap_or("single");
-    let slots: Vec<(i32, i32, u32, u32)> = match layout_mode {
+    let scale = 1.0; // Logical coordinates relative to the parent window
+    let win_w = target.width as f64;
+    let win_h = target.height as f64;
+
+    let slots: Vec<(f64, f64, f64, f64)> = match layout_mode {
         "split2" => {
-            let half_w = target.width / 2;
-            vec![
-                (target.x, target.y, half_w, target.height),
-                (target.x + half_w as i32, target.y, half_w, target.height),
-            ]
+            let half_w = win_w / 2.0;
+            vec![(0.0, 0.0, half_w, win_h), (half_w, 0.0, half_w, win_h)]
         }
         "grid4" => {
-            let half_w = target.width / 2;
-            let half_h = target.height / 2;
+            let half_w = win_w / 2.0;
+            let half_h = win_h / 2.0;
             vec![
-                (target.x, target.y, half_w, half_h),
-                (target.x + half_w as i32, target.y, half_w, half_h),
-                (target.x, target.y + half_h as i32, half_w, half_h),
-                (target.x + half_w as i32, target.y + half_h as i32, half_w, half_h),
+                (0.0, 0.0, half_w, half_h),
+                (half_w, 0.0, half_w, half_h),
+                (0.0, half_h, half_w, half_h),
+                (half_w, half_h, half_w, half_h),
             ]
         }
-        _ => vec![(target.x, target.y, target.width, target.height)],
+        _ => vec![(0.0, 0.0, win_w, win_h)],
     };
+    let _ = scale;
 
-    // Close any extra windows not in the current layout
-    for label in DISPLAY_LABELS.iter().skip(slots.len()) {
-        if let Some(win) = app.get_webview_window(label) {
-            let _ = win.close();
-        }
+    // Close existing display window (and its child webviews) to rebuild clean layout
+    if let Some(existing) = app.get_window(DISPLAY_WINDOW_LABEL) {
+        let _ = existing.close();
     }
+
+    let parent_win = WindowBuilder::new(&app, DISPLAY_WINDOW_LABEL)
+        .title("dashcycle Display")
+        .position(target.x as f64, target.y as f64)
+        .inner_size(win_w, win_h)
+        .decorations(false)
+        .fullscreen(true)
+        .skip_taskbar(true)
+        .build()
+        .map_err(|e| format!("Failed to create display window: {e}"))?;
 
     let url_list = urls.unwrap_or_default();
     let fallback_url = initial_url
@@ -108,30 +121,18 @@ pub fn open_display_window(
             .filter(|u| !u.is_empty())
             .unwrap_or(fallback_url);
 
-        if let Some(existing) = app.get_webview_window(label) {
-            let _ = existing.set_fullscreen(layout_mode == "single");
-            let _ = existing.set_position(PhysicalPosition::new(*sx, *sy));
-            let _ = existing.set_size(PhysicalSize::new(*sw, *sh));
-            let _ = existing.show();
-            if let Ok(parsed) = slot_url.parse() {
-                let _ = existing.navigate(parsed);
-            }
-        } else {
-            let parsed_url: tauri::Url = slot_url
-                .parse()
-                .map_err(|e| format!("Invalid URL '{slot_url}': {e}"))?;
+        let parsed_url: tauri::Url = slot_url
+            .parse()
+            .map_err(|e| format!("Invalid URL '{slot_url}': {e}"))?;
 
-            WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed_url))
-                .title("dashcycle Display")
-                .position(*sx as f64, *sy as f64)
-                .inner_size(*sw as f64, *sh as f64)
-                .decorations(false)
-                .fullscreen(layout_mode == "single")
-                .skip_taskbar(true)
-                .always_on_top(false)
-                .build()
-                .map_err(|e| format!("Failed to create display window: {e}"))?;
-        }
+        let builder = WebviewBuilder::new(label, WebviewUrl::External(parsed_url));
+        parent_win
+            .add_child(
+                builder,
+                LogicalPosition::new(*sx, *sy),
+                LogicalSize::new(*sw, *sh),
+            )
+            .map_err(|e| format!("Failed to add child webview '{label}': {e}"))?;
     }
 
     Ok(())
@@ -139,27 +140,25 @@ pub fn open_display_window(
 
 #[tauri::command]
 pub fn close_display_window(app: AppHandle) -> Result<(), String> {
-    for label in DISPLAY_LABELS {
-        if let Some(win) = app.get_webview_window(label) {
-            win.close()
-                .map_err(|e| format!("Failed to close display window: {e}"))?;
-        }
+    if let Some(win) = app.get_window(DISPLAY_WINDOW_LABEL) {
+        win.close()
+            .map_err(|e| format!("Failed to close display window: {e}"))?;
     }
     Ok(())
 }
 
 pub fn navigate_display(app: &AppHandle, url: &str) {
-    if let Some(win) = app.get_webview_window(DISPLAY_WINDOW_LABEL) {
+    if let Some(wv) = app.get_webview(DISPLAY_LABELS[0]) {
         if let Ok(parsed) = url.parse() {
-            let _ = win.navigate(parsed);
+            let _ = wv.navigate(parsed);
         }
     }
 }
 
 pub fn reload_display(app: &AppHandle) {
     for label in DISPLAY_LABELS {
-        if let Some(win) = app.get_webview_window(label) {
-            let _ = win.eval("window.location.reload()");
+        if let Some(wv) = app.get_webview(label) {
+            let _ = wv.eval("window.location.reload()");
         }
     }
 }
