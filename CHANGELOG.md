@@ -5,6 +5,12 @@ All notable changes to `dashcycle` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-18
+
+### Added
+- **Multi-Sequence / Multi-Screen Support:** Independent playlists, target monitors, layouts, and rotation timers per TV screen, with a Screen Switcher (`TV 1`, `TV 2`, `+`) in the Main Dashboard.
+- **Unified Parent Window (`add_child`):** Split-screen (`Split 2` / `Grid 4`) now renders inside a single OS window across macOS, Windows, and Linux.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added

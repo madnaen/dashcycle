@@ -1,6 +1,7 @@
-use crate::config::{AppConfig, PlaylistItem};
-use crate::monitor::{navigate_display, reload_display, DISPLAY_WINDOW_LABEL};
+use crate::config::{AppConfig, PlaylistItem, ScreenConfig};
+use crate::monitor::{navigate_display, reload_display, screen_window_label};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
@@ -15,6 +16,7 @@ pub enum PlaybackStatus {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct RotationSnapshot {
+    pub screen_id: String,
     pub status: PlaybackStatus,
     pub current_index: usize,
     pub current_item_id: Option<String>,
@@ -22,16 +24,31 @@ pub struct RotationSnapshot {
     pub display_open: bool,
 }
 
-pub struct SchedulerInner {
+#[derive(Debug, Clone)]
+pub struct ScreenRuntime {
     pub status: PlaybackStatus,
     pub current_index: usize,
     pub remaining_seconds: u64,
+}
+
+pub struct SchedulerInner {
+    pub runtimes: HashMap<String, ScreenRuntime>,
     pub config: AppConfig,
     pub _keep_awake: Option<keepawake::KeepAwake>,
 }
 
-fn sync_keep_awake(inner: &mut SchedulerInner) {
-    if inner.status == PlaybackStatus::Playing {
+pub type SharedScheduler = Arc<Mutex<SchedulerInner>>;
+
+fn enabled_items(screen: &ScreenConfig) -> Vec<&PlaylistItem> {
+    screen.playlist.iter().filter(|i| i.enabled).collect()
+}
+
+pub fn sync_keep_awake(inner: &mut SchedulerInner) {
+    let any_playing = inner
+        .runtimes
+        .values()
+        .any(|r| r.status == PlaybackStatus::Playing);
+    if any_playing {
         if inner._keep_awake.is_none() {
             inner._keep_awake = keepawake::Builder::default()
                 .display(true)
@@ -46,29 +63,46 @@ fn sync_keep_awake(inner: &mut SchedulerInner) {
     }
 }
 
-pub type SharedScheduler = Arc<Mutex<SchedulerInner>>;
+fn build_snapshot(app: &AppHandle, inner: &SchedulerInner, screen_id: &str) -> RotationSnapshot {
+    let rt = inner.runtimes.get(screen_id);
+    let status = rt
+        .map(|r| r.status.clone())
+        .unwrap_or(PlaybackStatus::Paused);
+    let current_index = rt.map(|r| r.current_index).unwrap_or(0);
+    let remaining_seconds = rt.map(|r| r.remaining_seconds).unwrap_or(0);
 
-fn enabled_items(config: &AppConfig) -> Vec<&PlaylistItem> {
-    config.playlist.iter().filter(|i| i.enabled).collect()
-}
+    let current_item_id = inner
+        .config
+        .screens
+        .iter()
+        .find(|s| s.id == screen_id)
+        .and_then(|s| enabled_items(s).get(current_index).map(|i| i.id.clone()));
 
-fn build_snapshot(app: &AppHandle, inner: &SchedulerInner) -> RotationSnapshot {
-    let items = enabled_items(&inner.config);
-    let current_item_id = items.get(inner.current_index).map(|i| i.id.clone());
-    let display_open = app.get_webview_window(DISPLAY_WINDOW_LABEL).is_some();
+    let win_label = screen_window_label(screen_id);
+    let display_open = app.get_window(&win_label).is_some();
 
     RotationSnapshot {
-        status: inner.status.clone(),
-        current_index: inner.current_index,
+        screen_id: screen_id.to_string(),
+        status,
+        current_index,
         current_item_id,
-        remaining_seconds: inner.remaining_seconds,
+        remaining_seconds,
         display_open,
     }
 }
 
-fn emit_snapshot(app: &AppHandle, inner: &SchedulerInner) {
-    let snap = build_snapshot(app, inner);
-    let _ = app.emit("rotation-tick", snap);
+fn build_all_snapshots(app: &AppHandle, inner: &SchedulerInner) -> HashMap<String, RotationSnapshot> {
+    inner
+        .config
+        .screens
+        .iter()
+        .map(|s| (s.id.clone(), build_snapshot(app, inner, &s.id)))
+        .collect()
+}
+
+fn emit_all(app: &AppHandle, inner: &SchedulerInner) {
+    let snaps = build_all_snapshots(app, inner);
+    let _ = app.emit("rotation-tick", snaps);
 }
 
 pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
@@ -77,139 +111,218 @@ pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
         loop {
             ticker.tick().await;
             let mut inner = state.lock().await;
-            if inner.status == PlaybackStatus::Playing {
-                let items = enabled_items(&inner.config);
-                if !items.is_empty() {
-                    if inner.remaining_seconds > 1 {
-                        inner.remaining_seconds -= 1;
+            let mut any_changed = false;
+
+            let screens_clone = inner.config.screens.clone();
+            for screen in &screens_clone {
+                let items = enabled_items(screen);
+                if items.is_empty() {
+                    continue;
+                }
+                let rt = inner
+                    .runtimes
+                    .entry(screen.id.clone())
+                    .or_insert(ScreenRuntime {
+                        status: PlaybackStatus::Paused,
+                        current_index: 0,
+                        remaining_seconds: items[0].duration_seconds.max(5),
+                    });
+
+                if rt.status == PlaybackStatus::Playing {
+                    any_changed = true;
+                    if rt.remaining_seconds > 1 {
+                        rt.remaining_seconds -= 1;
                     } else {
-                        let next_idx = (inner.current_index + 1) % items.len();
+                        let next_idx = (rt.current_index + 1) % items.len();
                         let next_url = items[next_idx].url.clone();
                         let next_dur = items[next_idx].duration_seconds.max(5);
-                        inner.current_index = next_idx;
-                        inner.remaining_seconds = next_dur;
-                        navigate_display(&app, &next_url);
+                        rt.current_index = next_idx;
+                        rt.remaining_seconds = next_dur;
+                        navigate_display(&app, &screen.id, &next_url);
                     }
                 }
-                emit_snapshot(&app, &inner);
+            }
+
+            if any_changed {
+                emit_all(&app, &inner);
             }
         }
     });
 }
 
 #[tauri::command]
-pub async fn get_rotation_state(
+pub async fn get_rotation_states(
     app: AppHandle,
     state: State<'_, SharedScheduler>,
-) -> Result<RotationSnapshot, String> {
+) -> Result<HashMap<String, RotationSnapshot>, String> {
     let inner = state.lock().await;
-    Ok(build_snapshot(&app, &inner))
+    Ok(build_all_snapshots(&app, &inner))
 }
 
 #[tauri::command]
 pub async fn play_rotation(
     app: AppHandle,
     state: State<'_, SharedScheduler>,
-) -> Result<RotationSnapshot, String> {
+    screen_id: Option<String>,
+) -> Result<HashMap<String, RotationSnapshot>, String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
     let mut inner = state.lock().await;
-    inner.status = PlaybackStatus::Playing;
-    sync_keep_awake(&mut inner);
-    let target = {
-        let items = enabled_items(&inner.config);
-        items
-            .get(inner.current_index)
-            .map(|item| (item.url.clone(), item.duration_seconds.max(5)))
-    };
+    let target = inner
+        .config
+        .screens
+        .iter()
+        .find(|s| s.id == sid)
+        .and_then(|s| {
+            let items = enabled_items(s);
+            let idx = inner.runtimes.get(&sid).map(|r| r.current_index).unwrap_or(0);
+            items
+                .get(idx)
+                .or_else(|| items.first())
+                .map(|item| (item.url.clone(), item.duration_seconds.max(5)))
+        });
+
+    let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
+        status: PlaybackStatus::Playing,
+        current_index: 0,
+        remaining_seconds: 1800,
+    });
+    rt.status = PlaybackStatus::Playing;
     if let Some((url, dur)) = target {
-        if inner.remaining_seconds == 0 {
-            inner.remaining_seconds = dur;
+        if rt.remaining_seconds == 0 {
+            rt.remaining_seconds = dur;
         }
-        navigate_display(&app, &url);
+        navigate_display(&app, &sid, &url);
     }
-    let snap = build_snapshot(&app, &inner);
-    emit_snapshot(&app, &inner);
-    Ok(snap)
+    sync_keep_awake(&mut inner);
+    let snaps = build_all_snapshots(&app, &inner);
+    emit_all(&app, &inner);
+    Ok(snaps)
 }
 
 #[tauri::command]
 pub async fn pause_rotation(
     app: AppHandle,
     state: State<'_, SharedScheduler>,
-) -> Result<RotationSnapshot, String> {
+    screen_id: Option<String>,
+) -> Result<HashMap<String, RotationSnapshot>, String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
     let mut inner = state.lock().await;
-    inner.status = PlaybackStatus::Paused;
+    if let Some(rt) = inner.runtimes.get_mut(&sid) {
+        rt.status = PlaybackStatus::Paused;
+    }
     sync_keep_awake(&mut inner);
-    let snap = build_snapshot(&app, &inner);
-    emit_snapshot(&app, &inner);
-    Ok(snap)
+    let snaps = build_all_snapshots(&app, &inner);
+    emit_all(&app, &inner);
+    Ok(snaps)
 }
 
 #[tauri::command]
 pub async fn next_item(
     app: AppHandle,
     state: State<'_, SharedScheduler>,
-) -> Result<RotationSnapshot, String> {
+    screen_id: Option<String>,
+) -> Result<HashMap<String, RotationSnapshot>, String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
     let mut inner = state.lock().await;
-    let items = enabled_items(&inner.config);
-    if !items.is_empty() {
-        let next_idx = (inner.current_index + 1) % items.len();
-        let next_url = items[next_idx].url.clone();
-        let next_dur = items[next_idx].duration_seconds.max(5);
-        inner.current_index = next_idx;
-        inner.remaining_seconds = next_dur;
-        navigate_display(&app, &next_url);
+    let next_target = inner.config.screens.iter().find(|s| s.id == sid).and_then(|s| {
+        let items = enabled_items(s);
+        if items.is_empty() {
+            return None;
+        }
+        let cur = inner.runtimes.get(&sid).map(|r| r.current_index).unwrap_or(0);
+        let next_idx = (cur + 1) % items.len();
+        Some((
+            next_idx,
+            items[next_idx].url.clone(),
+            items[next_idx].duration_seconds.max(5),
+        ))
+    });
+    if let Some((next_idx, url, dur)) = next_target {
+        let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
+            status: PlaybackStatus::Paused,
+            current_index: 0,
+            remaining_seconds: dur,
+        });
+        rt.current_index = next_idx;
+        rt.remaining_seconds = dur;
+        navigate_display(&app, &sid, &url);
     }
-    let snap = build_snapshot(&app, &inner);
-    emit_snapshot(&app, &inner);
-    Ok(snap)
+    let snaps = build_all_snapshots(&app, &inner);
+    emit_all(&app, &inner);
+    Ok(snaps)
 }
 
 #[tauri::command]
 pub async fn prev_item(
     app: AppHandle,
     state: State<'_, SharedScheduler>,
-) -> Result<RotationSnapshot, String> {
+    screen_id: Option<String>,
+) -> Result<HashMap<String, RotationSnapshot>, String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
     let mut inner = state.lock().await;
-    let items = enabled_items(&inner.config);
-    if !items.is_empty() {
-        let prev_idx = if inner.current_index == 0 {
-            items.len() - 1
-        } else {
-            inner.current_index - 1
-        };
-        let prev_url = items[prev_idx].url.clone();
-        let prev_dur = items[prev_idx].duration_seconds.max(5);
-        inner.current_index = prev_idx;
-        inner.remaining_seconds = prev_dur;
-        navigate_display(&app, &prev_url);
+    let prev_target = inner.config.screens.iter().find(|s| s.id == sid).and_then(|s| {
+        let items = enabled_items(s);
+        if items.is_empty() {
+            return None;
+        }
+        let cur = inner.runtimes.get(&sid).map(|r| r.current_index).unwrap_or(0);
+        let prev_idx = if cur == 0 { items.len() - 1 } else { cur - 1 };
+        Some((
+            prev_idx,
+            items[prev_idx].url.clone(),
+            items[prev_idx].duration_seconds.max(5),
+        ))
+    });
+    if let Some((prev_idx, url, dur)) = prev_target {
+        let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
+            status: PlaybackStatus::Paused,
+            current_index: 0,
+            remaining_seconds: dur,
+        });
+        rt.current_index = prev_idx;
+        rt.remaining_seconds = dur;
+        navigate_display(&app, &sid, &url);
     }
-    let snap = build_snapshot(&app, &inner);
-    emit_snapshot(&app, &inner);
-    Ok(snap)
+    let snaps = build_all_snapshots(&app, &inner);
+    emit_all(&app, &inner);
+    Ok(snaps)
 }
 
 #[tauri::command]
 pub async fn jump_to_item(
     app: AppHandle,
     state: State<'_, SharedScheduler>,
+    screen_id: Option<String>,
     item_id: String,
-) -> Result<RotationSnapshot, String> {
+) -> Result<HashMap<String, RotationSnapshot>, String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
     let mut inner = state.lock().await;
-    let items = enabled_items(&inner.config);
-    if let Some((idx, item)) = items.iter().enumerate().find(|(_, i)| i.id == item_id) {
-        let url = item.url.clone();
-        let dur = item.duration_seconds.max(5);
-        inner.current_index = idx;
-        inner.remaining_seconds = dur;
-        navigate_display(&app, &url);
+    let target = inner.config.screens.iter().find(|s| s.id == sid).and_then(|s| {
+        let items = enabled_items(s);
+        items
+            .iter()
+            .enumerate()
+            .find(|(_, i)| i.id == item_id)
+            .map(|(idx, item)| (idx, item.url.clone(), item.duration_seconds.max(5)))
+    });
+    if let Some((idx, url, dur)) = target {
+        let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
+            status: PlaybackStatus::Paused,
+            current_index: idx,
+            remaining_seconds: dur,
+        });
+        rt.current_index = idx;
+        rt.remaining_seconds = dur;
+        navigate_display(&app, &sid, &url);
     }
-    let snap = build_snapshot(&app, &inner);
-    emit_snapshot(&app, &inner);
-    Ok(snap)
+    let snaps = build_all_snapshots(&app, &inner);
+    emit_all(&app, &inner);
+    Ok(snaps)
 }
 
 #[tauri::command]
-pub async fn force_refresh(app: AppHandle) -> Result<(), String> {
-    reload_display(&app);
+pub async fn force_refresh(app: AppHandle, screen_id: Option<String>) -> Result<(), String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
+    reload_display(&app, &sid);
     Ok(())
 }

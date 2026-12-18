@@ -45,18 +45,39 @@ pub struct PlaylistItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScreenConfig {
+    pub id: String,
+    pub name: String,
+    pub target_monitor_name: Option<String>,
+    #[serde(default = "default_layout")]
+    pub display_layout: String,
+    #[serde(default)]
+    pub playlist: Vec<PlaylistItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     pub version: String,
     pub settings: AppSettings,
+    #[serde(default)]
     pub playlist: Vec<PlaylistItem>,
+    #[serde(default)]
+    pub screens: Vec<ScreenConfig>,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            version: "1.0.0".to_string(),
+            version: "0.5.0".to_string(),
             settings: AppSettings::default(),
             playlist: vec![],
+            screens: vec![ScreenConfig {
+                id: "screen-1".to_string(),
+                name: "TV 1".to_string(),
+                target_monitor_name: None,
+                display_layout: "single".to_string(),
+                playlist: vec![],
+            }],
         }
     }
 }
@@ -80,7 +101,18 @@ pub fn load_config_from_disk(app: &AppHandle) -> Result<AppConfig, String> {
         return Ok(default_cfg);
     }
     let raw = fs::read_to_string(&path).map_err(|e| format!("Failed to read config: {e}"))?;
-    serde_json::from_str(&raw).map_err(|e| format!("Failed to parse config: {e}"))
+    let mut cfg: AppConfig =
+        serde_json::from_str(&raw).map_err(|e| format!("Failed to parse config: {e}"))?;
+    if cfg.screens.is_empty() {
+        cfg.screens.push(ScreenConfig {
+            id: "screen-1".to_string(),
+            name: "TV 1".to_string(),
+            target_monitor_name: cfg.settings.target_monitor_name.clone(),
+            display_layout: cfg.settings.display_layout.clone(),
+            playlist: cfg.playlist.clone(),
+        });
+    }
+    Ok(cfg)
 }
 
 pub fn save_config_to_disk(app: &AppHandle, config: &AppConfig) -> Result<(), String> {

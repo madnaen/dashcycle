@@ -4,8 +4,13 @@ use tauri::{
     Manager, WebviewUrl, WebviewWindowBuilder,
 };
 
-pub const DISPLAY_WINDOW_LABEL: &str = "display";
-pub const DISPLAY_LABELS: [&str; 4] = ["display-0", "display-1", "display-2", "display-3"];
+pub fn screen_window_label(screen_id: &str) -> String {
+    format!("display-{screen_id}")
+}
+
+pub fn screen_slot_label(screen_id: &str, slot: usize) -> String {
+    format!("display-{screen_id}-{slot}")
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MonitorInfo {
@@ -56,11 +61,14 @@ pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
 #[tauri::command]
 pub fn open_display_window(
     app: AppHandle,
+    screen_id: Option<String>,
     monitor_name: Option<String>,
     initial_url: Option<String>,
     layout: Option<String>,
     urls: Option<Vec<String>>,
 ) -> Result<(), String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
+    let win_label = screen_window_label(&sid);
     let monitors = list_monitors(app.clone())?;
     let target = monitor_name
         .and_then(|name| monitors.iter().find(|m| m.name == name).cloned())
@@ -93,12 +101,12 @@ pub fn open_display_window(
     let _ = scale;
 
     // Close existing display window (and its child webviews) to rebuild clean layout
-    if let Some(existing) = app.get_window(DISPLAY_WINDOW_LABEL) {
+    if let Some(existing) = app.get_window(&win_label) {
         let _ = existing.close();
     }
 
-    let parent_win = WindowBuilder::new(&app, DISPLAY_WINDOW_LABEL)
-        .title("dashcycle Display")
+    let parent_win = WindowBuilder::new(&app, &win_label)
+        .title(format!("dashcycle - {sid}"))
         .position(target.x as f64, target.y as f64)
         .inner_size(win_w, win_h)
         .decorations(false)
@@ -114,7 +122,7 @@ pub fn open_display_window(
         .unwrap_or("about:blank");
 
     for (idx, (sx, sy, sw, sh)) in slots.iter().enumerate() {
-        let label = DISPLAY_LABELS[idx];
+        let label = screen_slot_label(&sid, idx);
         let slot_url = url_list
             .get(idx)
             .map(|s| s.as_str())
@@ -125,7 +133,7 @@ pub fn open_display_window(
             .parse()
             .map_err(|e| format!("Invalid URL '{slot_url}': {e}"))?;
 
-        let builder = WebviewBuilder::new(label, WebviewUrl::External(parsed_url));
+        let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed_url));
         parent_win
             .add_child(
                 builder,
@@ -139,25 +147,29 @@ pub fn open_display_window(
 }
 
 #[tauri::command]
-pub fn close_display_window(app: AppHandle) -> Result<(), String> {
-    if let Some(win) = app.get_window(DISPLAY_WINDOW_LABEL) {
+pub fn close_display_window(app: AppHandle, screen_id: Option<String>) -> Result<(), String> {
+    let sid = screen_id.unwrap_or_else(|| "screen-1".to_string());
+    let win_label = screen_window_label(&sid);
+    if let Some(win) = app.get_window(&win_label) {
         win.close()
             .map_err(|e| format!("Failed to close display window: {e}"))?;
     }
     Ok(())
 }
 
-pub fn navigate_display(app: &AppHandle, url: &str) {
-    if let Some(wv) = app.get_webview(DISPLAY_LABELS[0]) {
+pub fn navigate_display(app: &AppHandle, screen_id: &str, url: &str) {
+    let label = screen_slot_label(screen_id, 0);
+    if let Some(wv) = app.get_webview(&label) {
         if let Ok(parsed) = url.parse() {
             let _ = wv.navigate(parsed);
         }
     }
 }
 
-pub fn reload_display(app: &AppHandle) {
-    for label in DISPLAY_LABELS {
-        if let Some(wv) = app.get_webview(label) {
+pub fn reload_display(app: &AppHandle, screen_id: &str) {
+    for idx in 0..4 {
+        let label = screen_slot_label(screen_id, idx);
+        if let Some(wv) = app.get_webview(&label) {
             let _ = wv.eval("window.location.reload()");
         }
     }

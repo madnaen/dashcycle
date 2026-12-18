@@ -3,11 +3,13 @@ mod monitor;
 mod scheduler;
 
 use config::{load_config_from_disk, save_config_to_disk, AppConfig};
-use monitor::{open_display_window};
+use monitor::open_display_window;
 use scheduler::{
-    force_refresh, get_rotation_state, jump_to_item, next_item, pause_rotation, play_rotation,
-    prev_item, spawn_scheduler, PlaybackStatus, SchedulerInner, SharedScheduler,
+    force_refresh, get_rotation_states, jump_to_item, next_item, pause_rotation, play_rotation,
+    prev_item, spawn_scheduler, sync_keep_awake, PlaybackStatus, SchedulerInner, ScreenRuntime,
+    SharedScheduler,
 };
+use std::collections::HashMap;
 use std::sync::Arc;
 use tauri::{
     menu::{Menu, MenuItem},
@@ -61,40 +63,51 @@ pub fn run() {
         ))
         .setup(|app| {
             let cfg = load_config_from_disk(app.handle()).unwrap_or_default();
-            let first_enabled = cfg.playlist.iter().find(|i| i.enabled);
-            let initial_duration = first_enabled.map(|i| i.duration_seconds).unwrap_or(1800);
-            let auto_play = cfg.settings.auto_open_display && first_enabled.is_some();
+            let mut runtimes = HashMap::new();
 
-            if auto_play {
-                let target_mon = cfg.settings.target_monitor_name.clone();
-                let initial_url = first_enabled.map(|i| i.url.clone());
-                let layout = Some(cfg.settings.display_layout.clone());
-                let urls: Vec<String> = cfg
-                    .playlist
-                    .iter()
-                    .filter(|i| i.enabled)
-                    .map(|i| i.url.clone())
-                    .collect();
-                let _ = open_display_window(
-                    app.handle().clone(),
-                    target_mon,
-                    initial_url,
-                    layout,
-                    Some(urls),
+            for screen in &cfg.screens {
+                let first_enabled = screen.playlist.iter().find(|i| i.enabled);
+                let initial_duration = first_enabled.map(|i| i.duration_seconds).unwrap_or(1800);
+                let auto_play = cfg.settings.auto_open_display && first_enabled.is_some();
+
+                if auto_play {
+                    let urls: Vec<String> = screen
+                        .playlist
+                        .iter()
+                        .filter(|i| i.enabled)
+                        .map(|i| i.url.clone())
+                        .collect();
+                    let _ = open_display_window(
+                        app.handle().clone(),
+                        Some(screen.id.clone()),
+                        screen.target_monitor_name.clone(),
+                        first_enabled.map(|i| i.url.clone()),
+                        Some(screen.display_layout.clone()),
+                        Some(urls),
+                    );
+                }
+
+                runtimes.insert(
+                    screen.id.clone(),
+                    ScreenRuntime {
+                        status: if auto_play {
+                            PlaybackStatus::Playing
+                        } else {
+                            PlaybackStatus::Paused
+                        },
+                        current_index: 0,
+                        remaining_seconds: initial_duration,
+                    },
                 );
             }
 
-            let shared: SharedScheduler = Arc::new(Mutex::new(SchedulerInner {
-                status: if auto_play {
-                    PlaybackStatus::Playing
-                } else {
-                    PlaybackStatus::Paused
-                },
-                current_index: 0,
-                remaining_seconds: initial_duration,
+            let mut inner = SchedulerInner {
+                runtimes,
                 config: cfg,
                 _keep_awake: None,
-            }));
+            };
+            sync_keep_awake(&mut inner);
+            let shared: SharedScheduler = Arc::new(Mutex::new(inner));
 
             app.manage(shared.clone());
             spawn_scheduler(app.handle().clone(), shared);
@@ -145,7 +158,7 @@ pub fn run() {
             monitor::close_display_window,
             monitor::open_login_window,
             monitor::identify_monitors,
-            get_rotation_state,
+            get_rotation_states,
             play_rotation,
             pause_rotation,
             next_item,

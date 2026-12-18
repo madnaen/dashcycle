@@ -67,13 +67,20 @@ export default function App() {
   const [view, setView] = useState<'player' | 'manage'>('player');
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
-  const [snapshot, setSnapshot] = useState<RotationSnapshot>({
+  const [activeScreenId, setActiveScreenId] = useState<string>('screen-1');
+  const [snapshots, setSnapshots] = useState<Record<string, RotationSnapshot>>({});
+
+  const snapshot: RotationSnapshot = snapshots[activeScreenId] ?? {
+    screen_id: activeScreenId,
     status: 'paused',
     current_index: 0,
     current_item_id: null,
     remaining_seconds: 0,
     display_open: false,
-  });
+  };
+
+  const activeScreen =
+    config?.screens.find((s) => s.id === activeScreenId) ?? config?.screens[0] ?? null;
 
   const [urlModalOpen, setUrlModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PlaylistItem | null>(null);
@@ -85,21 +92,24 @@ export default function App() {
 
   useEffect(() => {
     async function init() {
-      const [cfg, mons, state] = await Promise.all([
+      const [cfg, mons, states] = await Promise.all([
         invoke<AppConfig>('get_config'),
         invoke<MonitorInfo[]>('list_monitors'),
-        invoke<RotationSnapshot>('get_rotation_state'),
+        invoke<Record<string, RotationSnapshot>>('get_rotation_states'),
       ]);
       setConfig(cfg);
+      if (cfg.screens.length > 0) {
+        setActiveScreenId(cfg.screens[0].id);
+      }
       setMonitors(mons);
-      setSnapshot(state);
+      setSnapshots(states);
       i18n.changeLanguage(cfg.settings.language);
       document.documentElement.classList.toggle('dark', cfg.settings.theme === 'dark');
     }
     init();
 
-    const unlisten = listen<RotationSnapshot>('rotation-tick', (event) => {
-      setSnapshot(event.payload);
+    const unlisten = listen<Record<string, RotationSnapshot>>('rotation-tick', (event) => {
+      setSnapshots(event.payload);
     });
     return () => {
       unlisten.then((fn) => fn());
@@ -114,7 +124,7 @@ export default function App() {
     const onOnline = () => {
       if (wasOffline) {
         wasOffline = false;
-        invoke('force_refresh');
+        invoke('force_refresh', { screenId: activeScreenId });
       }
     };
     window.addEventListener('offline', onOffline);
@@ -148,7 +158,7 @@ export default function App() {
       }
       if (mod && key === 'r') {
         e.preventDefault();
-        invoke('force_refresh');
+        invoke('force_refresh', { screenId: activeScreenId });
         return;
       }
 
@@ -157,16 +167,18 @@ export default function App() {
 
       if (e.code === 'Space') {
         e.preventDefault();
-        invoke(snapshot.status === 'playing' ? 'pause_rotation' : 'play_rotation');
+        invoke(snapshot.status === 'playing' ? 'pause_rotation' : 'play_rotation', {
+          screenId: activeScreenId,
+        });
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
-        invoke('next_item');
+        invoke('next_item', { screenId: activeScreenId });
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
-        invoke('prev_item');
+        invoke('prev_item', { screenId: activeScreenId });
       } else if (key === 'r' && !mod) {
         e.preventDefault();
-        invoke('force_refresh');
+        invoke('force_refresh', { screenId: activeScreenId });
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -178,39 +190,58 @@ export default function App() {
     await invoke('save_config', { newConfig: next });
   };
 
+  const updateActiveScreen = async (updater: (s: NonNullable<typeof activeScreen>) => NonNullable<typeof activeScreen>) => {
+    if (!config || !activeScreen) return;
+    const nextScreens = config.screens.map((s) =>
+      s.id === activeScreen.id ? updater(s) : s,
+    );
+    await persistConfig({ ...config, screens: nextScreens });
+  };
+
+  const handleAddScreen = async () => {
+    if (!config) return;
+    const idx = config.screens.length + 1;
+    const newScreen = {
+      id: `screen-${Date.now()}`,
+      name: `TV ${idx}`,
+      target_monitor_name: null,
+      display_layout: 'single' as DisplayLayout,
+      playlist: [],
+    };
+    await persistConfig({ ...config, screens: [...config.screens, newScreen] });
+    setActiveScreenId(newScreen.id);
+  };
+
   const handleToggleDisplay = async () => {
     if (snapshot.display_open) {
-      await invoke('close_display_window');
+      await invoke('close_display_window', { screenId: activeScreenId });
     } else {
-      const enabled = config?.playlist.filter((i) => i.enabled) ?? [];
+      const enabled = activeScreen?.playlist.filter((i) => i.enabled) ?? [];
       const activeItem =
         enabled.find((i) => i.id === snapshot.current_item_id) ?? enabled[0];
       await invoke('open_display_window', {
-        monitorName: config?.settings.target_monitor_name ?? null,
+        screenId: activeScreenId,
+        monitorName: activeScreen?.target_monitor_name ?? null,
         initialUrl: activeItem?.url ?? null,
-        layout: config?.settings.display_layout ?? 'single',
+        layout: activeScreen?.display_layout ?? 'single',
         urls: enabled.map((i) => i.url),
       });
     }
-    const state = await invoke<RotationSnapshot>('get_rotation_state');
-    setSnapshot(state);
+    const states = await invoke<Record<string, RotationSnapshot>>('get_rotation_states');
+    setSnapshots(states);
   };
 
   const handleStop = async () => {
-    await invoke('pause_rotation');
+    await invoke('pause_rotation', { screenId: activeScreenId });
     if (snapshot.display_open) {
-      await invoke('close_display_window');
+      await invoke('close_display_window', { screenId: activeScreenId });
     }
-    const state = await invoke<RotationSnapshot>('get_rotation_state');
-    setSnapshot(state);
+    const states = await invoke<Record<string, RotationSnapshot>>('get_rotation_states');
+    setSnapshots(states);
   };
 
   const handleSelectMonitor = async (name: string) => {
-    if (!config) return;
-    await persistConfig({
-      ...config,
-      settings: { ...config.settings, target_monitor_name: name || null },
-    });
+    await updateActiveScreen((s) => ({ ...s, target_monitor_name: name || null }));
   };
 
   const openAddModal = () => {
@@ -233,12 +264,12 @@ export default function App() {
 
   const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!config || !formTitle.trim() || !formUrl.trim()) return;
+    if (!activeScreen || !formTitle.trim() || !formUrl.trim()) return;
     const duration_seconds = Math.max(5, Number(formMinutes) * 60 || 1800);
 
     let nextPlaylist: PlaylistItem[];
     if (editingItem) {
-      nextPlaylist = config.playlist.map((item) =>
+      nextPlaylist = activeScreen.playlist.map((item) =>
         item.id === editingItem.id
           ? {
               ...item,
@@ -257,37 +288,37 @@ export default function App() {
         duration_seconds,
         auto_refresh: formAutoRefresh,
         enabled: true,
-        order: config.playlist.length,
+        order: activeScreen.playlist.length,
       };
-      nextPlaylist = [...config.playlist, newItem];
+      nextPlaylist = [...activeScreen.playlist, newItem];
     }
 
-    await persistConfig({ ...config, playlist: nextPlaylist });
+    await updateActiveScreen((s) => ({ ...s, playlist: nextPlaylist }));
     setUrlModalOpen(false);
   };
 
   const handleDeleteItem = async (id: string) => {
-    if (!config) return;
-    const nextPlaylist = config.playlist.filter((i) => i.id !== id);
-    await persistConfig({ ...config, playlist: nextPlaylist });
+    if (!activeScreen) return;
+    const nextPlaylist = activeScreen.playlist.filter((i) => i.id !== id);
+    await updateActiveScreen((s) => ({ ...s, playlist: nextPlaylist }));
   };
 
   const handleMoveItem = async (idx: number, direction: -1 | 1) => {
-    if (!config) return;
+    if (!activeScreen) return;
     const target = idx + direction;
-    if (target < 0 || target >= config.playlist.length) return;
-    const next = [...config.playlist];
+    if (target < 0 || target >= activeScreen.playlist.length) return;
+    const next = [...activeScreen.playlist];
     [next[idx], next[target]] = [next[target], next[idx]];
     const reindexed = next.map((item, i) => ({ ...item, order: i }));
-    await persistConfig({ ...config, playlist: reindexed });
+    await updateActiveScreen((s) => ({ ...s, playlist: reindexed }));
   };
 
   const handleToggleItemEnabled = async (id: string) => {
-    if (!config) return;
-    const nextPlaylist = config.playlist.map((item) =>
+    if (!activeScreen) return;
+    const nextPlaylist = activeScreen.playlist.map((item) =>
       item.id === id ? { ...item, enabled: !item.enabled } : item,
     );
-    await persistConfig({ ...config, playlist: nextPlaylist });
+    await updateActiveScreen((s) => ({ ...s, playlist: nextPlaylist }));
   };
 
   const handleExportConfig = () => {
@@ -332,7 +363,7 @@ export default function App() {
   };
 
   const activeItem =
-    config?.playlist.find((i) => i.id === snapshot.current_item_id) ?? null;
+    activeScreen?.playlist.find((i) => i.id === snapshot.current_item_id) ?? null;
   const totalDuration = activeItem?.duration_seconds ?? 1800;
   const progressPct =
     totalDuration > 0
@@ -349,6 +380,28 @@ export default function App() {
           <Badge variant={snapshot.status === 'playing' ? 'default' : 'secondary'}>
             {snapshot.status === 'playing' ? t('playback.live') : t('playback.paused')}
           </Badge>
+          <div className="hidden sm:flex items-center gap-1 ml-1">
+            {config?.screens.map((scr) => (
+              <Button
+                key={scr.id}
+                variant={scr.id === activeScreenId ? 'secondary' : 'ghost'}
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => setActiveScreenId(scr.id)}
+              >
+                {scr.name}
+              </Button>
+            ))}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={handleAddScreen}
+              title="Add Screen"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -433,7 +486,7 @@ export default function App() {
                   variant="outline"
                   size="icon"
                   className="h-10 w-10 rounded-full"
-                  onClick={() => invoke('prev_item')}
+                  onClick={() => invoke('prev_item', { screenId: activeScreenId })}
                   aria-label={t('playback.prev')}
                 >
                   <SkipBack className="h-4 w-4 fill-current" />
@@ -443,7 +496,7 @@ export default function App() {
                   <Button
                     size="lg"
                     className="h-11 rounded-full px-6 gap-2"
-                    onClick={() => invoke('pause_rotation')}
+                    onClick={() => invoke('pause_rotation', { screenId: activeScreenId })}
                   >
                     <Pause className="h-4 w-4 fill-current" />
                     {t('playback.pause')}
@@ -452,7 +505,7 @@ export default function App() {
                   <Button
                     size="lg"
                     className="h-11 rounded-full px-6 gap-2"
-                    onClick={() => invoke('play_rotation')}
+                    onClick={() => invoke('play_rotation', { screenId: activeScreenId })}
                   >
                     <Play className="h-4 w-4 fill-current" />
                     {t('playback.play')}
@@ -473,7 +526,7 @@ export default function App() {
                   variant="outline"
                   size="icon"
                   className="h-10 w-10 rounded-full"
-                  onClick={() => invoke('next_item')}
+                  onClick={() => invoke('next_item', { screenId: activeScreenId })}
                   aria-label={t('playback.next')}
                 >
                   <SkipForward className="h-4 w-4 fill-current" />
@@ -484,7 +537,7 @@ export default function App() {
                 variant="ghost"
                 size="icon"
                 className="h-10 w-10 rounded-full"
-                onClick={() => invoke('force_refresh')}
+                onClick={() => invoke('force_refresh', { screenId: activeScreenId })}
                 aria-label={t('playback.refresh')}
               >
                 <RotateCw className="h-4 w-4" />
@@ -496,7 +549,7 @@ export default function App() {
           <Card className="col-span-5 flex flex-col min-h-0 py-3">
             <CardHeader className="flex flex-row items-center justify-between pb-2 border-b space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {t('playlist.title')} ({config?.playlist.length ?? 0})
+                {t('playlist.title')} ({activeScreen?.playlist.length ?? 0})
               </CardTitle>
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={openAddModal}>
                 <Plus className="h-4 w-4" />
@@ -504,17 +557,22 @@ export default function App() {
             </CardHeader>
 
             <CardContent className="flex-1 overflow-y-auto flex flex-col gap-1 pt-2 px-3">
-              {!config || config.playlist.length === 0 ? (
+              {!activeScreen || activeScreen.playlist.length === 0 ? (
                 <p className="py-8 text-center text-xs text-muted-foreground">
                   {t('playlist.empty')}
                 </p>
               ) : (
-                config.playlist.map((item, idx) => {
+                activeScreen.playlist.map((item, idx) => {
                   const isActive = item.id === snapshot.current_item_id;
                   return (
                     <button
                       key={item.id}
-                      onClick={() => invoke('jump_to_item', { itemId: item.id })}
+                      onClick={() =>
+                        invoke('jump_to_item', {
+                          screenId: activeScreenId,
+                          itemId: item.id,
+                        })
+                      }
                       className={`w-full text-left rounded-md px-2.5 py-2 transition-colors flex items-center justify-between gap-2 cursor-pointer border ${
                         isActive
                           ? 'border-primary/40 bg-primary/10'
@@ -552,7 +610,7 @@ export default function App() {
               </Button>
             </CardHeader>
             <CardContent className="flex-1 overflow-y-auto divide-y pt-2">
-              {config?.playlist.map((item, idx) => (
+              {activeScreen?.playlist.map((item, idx) => (
                 <div key={item.id} className="flex items-center justify-between gap-2 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{item.title}</p>
@@ -575,7 +633,7 @@ export default function App() {
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
-                      disabled={idx === (config?.playlist.length ?? 0) - 1}
+                      disabled={idx === (activeScreen?.playlist.length ?? 0) - 1}
                       onClick={() => handleMoveItem(idx, 1)}
                       aria-label="Move down"
                     >
@@ -650,7 +708,7 @@ export default function App() {
                   </Button>
                 </div>
                 <Select
-                  value={config?.settings.target_monitor_name ?? ''}
+                  value={activeScreen?.target_monitor_name ?? ''}
                   onValueChange={handleSelectMonitor}
                 >
                   <SelectTrigger>
@@ -729,13 +787,12 @@ export default function App() {
               <div className="flex flex-col gap-1.5">
                 <Label>Display Layout</Label>
                 <Select
-                  value={config?.settings.display_layout ?? 'single'}
+                  value={activeScreen?.display_layout ?? 'single'}
                   onValueChange={async (v) => {
-                    if (!config) return;
-                    await persistConfig({
-                      ...config,
-                      settings: { ...config.settings, display_layout: v as DisplayLayout },
-                    });
+                    await updateActiveScreen((s) => ({
+                      ...s,
+                      display_layout: v as DisplayLayout,
+                    }));
                   }}
                 >
                   <SelectTrigger>
@@ -747,8 +804,8 @@ export default function App() {
                     <SelectItem value="grid4">Grid 4 (2x2)</SelectItem>
                   </SelectContent>
                 </Select>
-                {(config?.settings.display_layout === 'split2' ||
-                  config?.settings.display_layout === 'grid4') && (
+                {(activeScreen?.display_layout === 'split2' ||
+                  activeScreen?.display_layout === 'grid4') && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">
                     Uses more RAM &amp; CPU (renders multiple pages simultaneously).
                   </p>

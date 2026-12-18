@@ -23,10 +23,19 @@ export interface PlaylistItem {
   order: number;
 }
 
+export interface ScreenConfig {
+  id: string;
+  name: string;
+  target_monitor_name: string | null;
+  display_layout: DisplayLayout;
+  playlist: PlaylistItem[];
+}
+
 export interface AppConfig {
   version: string;
   settings: AppSettings;
   playlist: PlaylistItem[];
+  screens: ScreenConfig[];
 }
 
 export interface MonitorInfo {
@@ -39,6 +48,7 @@ export interface MonitorInfo {
 }
 
 export interface RotationSnapshot {
+  screen_id: string;
   status: 'playing' | 'paused';
   current_index: number;
   current_item_id: string | null;
