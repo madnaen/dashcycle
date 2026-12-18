@@ -1,0 +1,44 @@
+export type Language = 'en' | 'id';
+export type Theme = 'dark' | 'light';
+
+export interface AppSettings {
+  language: Language;
+  theme: Theme;
+  target_monitor_name: string | null;
+  auto_start: boolean;
+  start_minimized: boolean;
+  auto_open_display: boolean;
+}
+
+export interface PlaylistItem {
+  id: string;
+  title: string;
+  url: string;
+  duration_seconds: number;
+  auto_refresh: boolean;
+  enabled: boolean;
+  order: number;
+}
+
+export interface AppConfig {
+  version: string;
+  settings: AppSettings;
+  playlist: PlaylistItem[];
+}
+
+export interface MonitorInfo {
+  name: string;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  is_primary: boolean;
+}
+
+export interface RotationSnapshot {
+  status: 'playing' | 'paused';
+  current_index: number;
+  current_item_id: string | null;
+  remaining_seconds: number;
+  display_open: boolean;
+}

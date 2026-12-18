@@ -1,0 +1,28 @@
+{
+  "app": {
+    "name": "dashcycle",
+    "openTv": "Open TV",
+    "closeTv": "Close TV",
+    "settings": "Settings",
+    "noMonitor": "No Monitor Selected"
+  },
+  "playback": {
+    "nowPlaying": "Now Playing",
+    "nextIn": "Next in",
+    "paused": "Paused",
+    "live": "LIVE",
+    "play": "Play",
+    "pause": "Pause",
+    "prev": "Prev",
+    "next": "Next",
+    "refresh": "Force Refresh"
+  },
+  "playlist": {
+    "title": "Playlist",
+    "addUrl": "Add URL",
+    "showNow": "Show Now",
+    "edit": "Edit",
+    "delete": "Delete",
+    "empty": "No URLs in playlist yet. Add one to get started."
+  }
+}

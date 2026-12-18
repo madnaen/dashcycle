@@ -1,0 +1,28 @@
+{
+  "app": {
+    "name": "dashcycle",
+    "openTv": "Buka TV",
+    "closeTv": "Tutup TV",
+    "settings": "Pengaturan",
+    "noMonitor": "Belum Ada Monitor"
+  },
+  "playback": {
+    "nowPlaying": "Sedang Tayang",
+    "nextIn": "Berikutnya dalam",
+    "paused": "Dijeda",
+    "live": "LIVE",
+    "play": "Putar",
+    "pause": "Jeda",
+    "prev": "Sebelumnya",
+    "next": "Berikutnya",
+    "refresh": "Muat Ulang"
+  },
+  "playlist": {
+    "title": "Daftar Putar",
+    "addUrl": "Tambah URL",
+    "showNow": "Tayangkan",
+    "edit": "Ubah",
+    "delete": "Hapus",
+    "empty": "Belum ada URL di daftar putar. Tambahkan satu untuk memulai."
+  }
+}

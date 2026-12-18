@@ -1,0 +1,712 @@
+import { useEffect, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { useTranslation } from 'react-i18next';
+import {
+  Play,
+  Pause,
+  Square,
+  SkipBack,
+  SkipForward,
+  RotateCw,
+  Plus,
+  Tv,
+  Pencil,
+  Trash2,
+  ListMusic,
+  SlidersHorizontal,
+  ExternalLink,
+} from 'lucide-react';
+import { Logo } from '@/components/Logo';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Progress } from '@/components/ui/progress';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import type {
+  AppConfig,
+  MonitorInfo,
+  PlaylistItem,
+  RotationSnapshot,
+  Language,
+  Theme,
+} from '@/types';
+
+function formatTimer(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export default function App() {
+  const { t, i18n } = useTranslation();
+  const [view, setView] = useState<'player' | 'manage'>('player');
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [snapshot, setSnapshot] = useState<RotationSnapshot>({
+    status: 'paused',
+    current_index: 0,
+    current_item_id: null,
+    remaining_seconds: 0,
+    display_open: false,
+  });
+
+  const [urlModalOpen, setUrlModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<PlaylistItem | null>(null);
+  const [formTitle, setFormTitle] = useState('');
+  const [formUrl, setFormUrl] = useState('');
+  const [formMinutes, setFormMinutes] = useState('30');
+  const [formAutoRefresh, setFormAutoRefresh] = useState(false);
+
+  useEffect(() => {
+    async function init() {
+      const [cfg, mons, state] = await Promise.all([
+        invoke<AppConfig>('get_config'),
+        invoke<MonitorInfo[]>('list_monitors'),
+        invoke<RotationSnapshot>('get_rotation_state'),
+      ]);
+      setConfig(cfg);
+      setMonitors(mons);
+      setSnapshot(state);
+      i18n.changeLanguage(cfg.settings.language);
+      document.documentElement.classList.toggle('dark', cfg.settings.theme === 'dark');
+    }
+    init();
+
+    const unlisten = listen<RotationSnapshot>('rotation-tick', (event) => {
+      setSnapshot(event.payload);
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, [i18n]);
+
+  const persistConfig = async (next: AppConfig) => {
+    setConfig(next);
+    await invoke('save_config', { newConfig: next });
+  };
+
+  const handleToggleDisplay = async () => {
+    if (snapshot.display_open) {
+      await invoke('close_display_window');
+    } else {
+      const activeItem =
+        config?.playlist.find((i) => i.id === snapshot.current_item_id) ??
+        config?.playlist[0];
+      await invoke('open_display_window', {
+        monitorName: config?.settings.target_monitor_name ?? null,
+        initialUrl: activeItem?.url ?? null,
+      });
+    }
+    const state = await invoke<RotationSnapshot>('get_rotation_state');
+    setSnapshot(state);
+  };
+
+  const handleStop = async () => {
+    await invoke('pause_rotation');
+    if (snapshot.display_open) {
+      await invoke('close_display_window');
+    }
+    const state = await invoke<RotationSnapshot>('get_rotation_state');
+    setSnapshot(state);
+  };
+
+  const handleSelectMonitor = async (name: string) => {
+    if (!config) return;
+    await persistConfig({
+      ...config,
+      settings: { ...config.settings, target_monitor_name: name || null },
+    });
+  };
+
+  const openAddModal = () => {
+    setEditingItem(null);
+    setFormTitle('');
+    setFormUrl('https://');
+    setFormMinutes('30');
+    setFormAutoRefresh(false);
+    setUrlModalOpen(true);
+  };
+
+  const openEditModal = (item: PlaylistItem) => {
+    setEditingItem(item);
+    setFormTitle(item.title);
+    setFormUrl(item.url);
+    setFormMinutes(String(Math.max(1, Math.round(item.duration_seconds / 60))));
+    setFormAutoRefresh(item.auto_refresh);
+    setUrlModalOpen(true);
+  };
+
+  const handleSaveItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!config || !formTitle.trim() || !formUrl.trim()) return;
+    const duration_seconds = Math.max(5, Number(formMinutes) * 60 || 1800);
+
+    let nextPlaylist: PlaylistItem[];
+    if (editingItem) {
+      nextPlaylist = config.playlist.map((item) =>
+        item.id === editingItem.id
+          ? {
+              ...item,
+              title: formTitle.trim(),
+              url: formUrl.trim(),
+              duration_seconds,
+              auto_refresh: formAutoRefresh,
+            }
+          : item,
+      );
+    } else {
+      const newItem: PlaylistItem = {
+        id: `item-${Date.now()}`,
+        title: formTitle.trim(),
+        url: formUrl.trim(),
+        duration_seconds,
+        auto_refresh: formAutoRefresh,
+        enabled: true,
+        order: config.playlist.length,
+      };
+      nextPlaylist = [...config.playlist, newItem];
+    }
+
+    await persistConfig({ ...config, playlist: nextPlaylist });
+    setUrlModalOpen(false);
+  };
+
+  const handleDeleteItem = async (id: string) => {
+    if (!config) return;
+    const nextPlaylist = config.playlist.filter((i) => i.id !== id);
+    await persistConfig({ ...config, playlist: nextPlaylist });
+  };
+
+  const handleThemeChange = async (theme: Theme) => {
+    if (!config) return;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    await persistConfig({ ...config, settings: { ...config.settings, theme } });
+  };
+
+  const handleLanguageChange = async (language: Language) => {
+    if (!config) return;
+    await i18n.changeLanguage(language);
+    await persistConfig({ ...config, settings: { ...config.settings, language } });
+  };
+
+  const activeItem =
+    config?.playlist.find((i) => i.id === snapshot.current_item_id) ?? null;
+  const totalDuration = activeItem?.duration_seconds ?? 1800;
+  const progressPct =
+    totalDuration > 0
+      ? Math.min(100, Math.max(0, ((totalDuration - snapshot.remaining_seconds) / totalDuration) * 100))
+      : 0;
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-background text-foreground p-3 gap-2.5 select-none">
+      {/* Compact Top Bar */}
+      <header className="flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2">
+          <Logo className="h-7 w-7" />
+          <span className="text-sm font-semibold tracking-tight">{t('app.name')}</span>
+          <Badge variant={snapshot.status === 'playing' ? 'default' : 'secondary'}>
+            {snapshot.status === 'playing' ? t('playback.live') : t('playback.paused')}
+          </Badge>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Tabs value={view} onValueChange={(v) => setView(v as 'player' | 'manage')}>
+            <TabsList className="h-8">
+              <TabsTrigger value="player" className="text-xs gap-1.5 px-2.5">
+                <ListMusic className="h-3.5 w-3.5" />
+                Player
+              </TabsTrigger>
+              <TabsTrigger value="manage" className="text-xs gap-1.5 px-2.5">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {t('app.settings')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <Button
+            variant={snapshot.display_open ? 'destructive' : 'outline'}
+            size="sm"
+            onClick={handleToggleDisplay}
+            className="gap-1.5"
+          >
+            <Tv className="h-3.5 w-3.5" />
+            {snapshot.display_open ? t('app.closeTv') : t('app.openTv')}
+          </Button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      {view === 'player' ? (
+        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5">
+          {/* Left: Music-Player Style Controller */}
+          <Card className="relative overflow-hidden col-span-7 flex flex-col justify-between min-h-0 py-4">
+            {/* Ambient blurred web snapshot + fading emerald gradient overlay */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+            >
+              <div className="absolute -top-16 -right-16 h-64 w-64 rounded-full bg-emerald-500/25 blur-3xl" />
+              <div className="absolute -bottom-16 -left-16 h-56 w-56 rounded-full bg-amber-500/15 blur-3xl" />
+              {activeItem && (
+                <img
+                  key={activeItem.url}
+                  src={`https://api.microlink.io/?url=${encodeURIComponent(activeItem.url)}&screenshot=true&meta=false&embed=screenshot.url`}
+                  alt=""
+                  className="h-full w-full object-cover opacity-55 blur-[1px] scale-105"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-card via-card/75 to-emerald-500/15" />
+            </div>
+
+            <CardHeader className="relative z-10 pb-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('playback.nowPlaying')}
+              </p>
+              <CardTitle className="truncate text-lg">
+                {activeItem ? activeItem.title : t('playlist.empty')}
+              </CardTitle>
+              <p className="truncate font-mono text-xs text-muted-foreground">
+                {activeItem ? activeItem.url : '-'}
+              </p>
+            </CardHeader>
+
+            <CardContent className="relative z-10 flex flex-col gap-3 my-auto">
+              <div className="flex items-baseline justify-between">
+                <span className="font-mono text-4xl font-bold tabular-nums tracking-tight">
+                  {formatTimer(snapshot.remaining_seconds)}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {t('playback.nextIn')}
+                </span>
+              </div>
+              <Progress value={progressPct} className="h-2" />
+            </CardContent>
+
+            <CardContent className="relative z-10 flex items-center justify-between gap-2 pt-3 border-t">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 rounded-full"
+                  onClick={() => invoke('prev_item')}
+                  aria-label={t('playback.prev')}
+                >
+                  <SkipBack className="h-4 w-4 fill-current" />
+                </Button>
+
+                {snapshot.status === 'playing' ? (
+                  <Button
+                    size="lg"
+                    className="h-11 rounded-full px-6 gap-2"
+                    onClick={() => invoke('pause_rotation')}
+                  >
+                    <Pause className="h-4 w-4 fill-current" />
+                    {t('playback.pause')}
+                  </Button>
+                ) : (
+                  <Button
+                    size="lg"
+                    className="h-11 rounded-full px-6 gap-2"
+                    onClick={() => invoke('play_rotation')}
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    {t('playback.play')}
+                  </Button>
+                )}
+
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 rounded-full"
+                  onClick={handleStop}
+                  aria-label="Stop"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 rounded-full"
+                  onClick={() => invoke('next_item')}
+                  aria-label={t('playback.next')}
+                >
+                  <SkipForward className="h-4 w-4 fill-current" />
+                </Button>
+              </div>
+
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 rounded-full"
+                onClick={() => invoke('force_refresh')}
+                aria-label={t('playback.refresh')}
+              >
+                <RotateCw className="h-4 w-4" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Right: Compact Tap-to-Play Queue */}
+          <Card className="col-span-5 flex flex-col min-h-0 py-3">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 border-b space-y-0">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('playlist.title')} ({config?.playlist.length ?? 0})
+              </CardTitle>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={openAddModal}>
+                <Plus className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+
+            <CardContent className="flex-1 overflow-y-auto flex flex-col gap-1 pt-2 px-3">
+              {!config || config.playlist.length === 0 ? (
+                <p className="py-8 text-center text-xs text-muted-foreground">
+                  {t('playlist.empty')}
+                </p>
+              ) : (
+                config.playlist.map((item, idx) => {
+                  const isActive = item.id === snapshot.current_item_id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => invoke('jump_to_item', { itemId: item.id })}
+                      className={`w-full text-left rounded-md px-2.5 py-2 transition-colors flex items-center justify-between gap-2 cursor-pointer border ${
+                        isActive
+                          ? 'border-primary/40 bg-primary/10'
+                          : 'border-transparent hover:bg-muted'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 flex items-center gap-2">
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {idx + 1}
+                        </span>
+                        <span className="truncate text-xs font-medium">{item.title}</span>
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                        {Math.round(item.duration_seconds / 60)}m
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        /* Dedicated Manage, Settings & About View */
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-0.5">
+          <div className="grid grid-cols-12 gap-2.5 shrink-0">
+          <Card className="col-span-7 flex flex-col min-h-0 py-3">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 border-b space-y-0">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('playlist.title')}
+              </CardTitle>
+              <Button size="sm" onClick={openAddModal} className="gap-1.5">
+                <Plus className="h-3.5 w-3.5" />
+                {t('playlist.addUrl')}
+              </Button>
+            </CardHeader>
+            <CardContent className="flex-1 overflow-y-auto divide-y pt-2">
+              {config?.playlist.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-2 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{item.title}</p>
+                    <p className="truncate font-mono text-xs text-muted-foreground">
+                      {item.url}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => openEditModal(item)}
+                      aria-label={t('playlist.edit')}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive"
+                      onClick={() => handleDeleteItem(item.id)}
+                      aria-label={t('playlist.delete')}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="col-span-5 flex flex-col gap-3 py-3">
+            <CardHeader className="pb-2 border-b">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('app.settings')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label>Target Monitor (TV)</Label>
+                <Select
+                  value={config?.settings.target_monitor_name ?? ''}
+                  onValueChange={handleSelectMonitor}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder={t('app.noMonitor')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {monitors.map((m) => (
+                      <SelectItem key={m.name} value={m.name}>
+                        {m.name} ({m.width}x{m.height})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label>Theme</Label>
+                <Select
+                  value={config?.settings.theme ?? 'dark'}
+                  onValueChange={(v) => handleThemeChange(v as Theme)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="dark">Karawang Sanggabuana (Dark)</SelectItem>
+                    <SelectItem value="light">Karawang Pakisjaya (Light)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label>Language</Label>
+                <Select
+                  value={config?.settings.language ?? 'id'}
+                  onValueChange={(v) => handleLanguageChange(v as Language)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="id">Bahasa Indonesia (ID)</SelectItem>
+                    <SelectItem value="en">English (EN)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+          </div>
+
+          {/* About Section inside Settings */}
+          <div className="grid grid-cols-12 gap-2.5 shrink-0">
+          {/* Left: App & Developer */}
+          <Card className="col-span-5 flex flex-col justify-between py-4">
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2.5">
+                <Logo className="h-9 w-9" />
+                <div>
+                  <CardTitle className="text-base">dashcycle</CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Rust + Tauri v2 Kiosk &amp; Dashboard Rotator
+                  </p>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 text-xs text-muted-foreground">
+              <p>
+                Built for mini PCs connected to a secondary TV/wallboard, separating the
+                touch-friendly media controller from the fullscreen display window.
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <Badge variant="secondary">v0.1.0</Badge>
+                <Badge variant="secondary">MIT License</Badge>
+                <Badge variant="secondary">Rust + Tauri v2</Badge>
+                <Badge variant="secondary">WebView2</Badge>
+              </div>
+              <div className="flex flex-col gap-1 pt-2 border-t">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                  Developer
+                </span>
+                <a
+                  href="https://github.com/madnaen"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                >
+                  github.com/madnaen
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Right: Theme Illustration + KarawangSans Font Preview */}
+          <div className="col-span-7 flex flex-col gap-2.5 min-h-0">
+            <Card className="flex-1 flex flex-col justify-between py-3 overflow-hidden relative">
+              <CardHeader className="pb-1.5 relative z-10 flex flex-row items-start justify-between space-y-0">
+                <div>
+                  <CardTitle className="text-sm">KarawangDev Theme</CardTitle>
+                  <p className="text-[11px] text-muted-foreground">
+                    Sanggabuana (Dark) &amp; Pakisjaya (Light)
+                  </p>
+                </div>
+                <a
+                  href="https://github.com/karawangdev/karawang-theme"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  karawang-theme
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </CardHeader>
+              <CardContent className="relative z-10 flex items-end justify-between gap-3 pt-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-4 w-4 rounded-full bg-[#090d0b] border border-border" title="Sanggabuana Bg" />
+                  <span className="h-4 w-4 rounded-full bg-[#10b981]" title="Emerald" />
+                  <span className="h-4 w-4 rounded-full bg-[#f59e0b]" title="Sanggabuana Amber" />
+                  <span className="h-4 w-4 rounded-full bg-[#059669]" title="Pakisjaya Emerald" />
+                </div>
+                {/* Sanggabuana Mountain & Pakisjaya Wave Illustration */}
+                <svg
+                  viewBox="0 0 180 48"
+                  className="h-11 w-44 shrink-0"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M10 40 L48 12 L74 30 L102 8 L138 40 Z"
+                    className="fill-primary/20 stroke-primary"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M5 42 Q35 36 65 42 T125 42 T175 42"
+                    className="stroke-amber-500/80"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </CardContent>
+            </Card>
+
+            <Card className="flex-1 flex flex-col justify-between py-3">
+              <CardHeader className="pb-1 flex flex-row items-start justify-between space-y-0">
+                <div>
+                  <CardTitle className="text-sm">KarawangSans Font</CardTitle>
+                  <p className="text-[11px] text-muted-foreground">
+                    @karawangdev/karawang-sans
+                  </p>
+                </div>
+                <a
+                  href="https://github.com/karawangdev/karawang-font"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  karawang-font
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </CardHeader>
+              <CardContent className="flex items-baseline justify-between gap-3 pt-1">
+                <span className="text-2xl font-bold tracking-tight">
+                  Aa Bb Cc 0123
+                </span>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="font-normal">Regular</span>
+                  <span className="font-medium">Medium</span>
+                  <span className="font-bold text-foreground">Bold</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit URL Dialog */}
+      <Dialog open={urlModalOpen} onOpenChange={setUrlModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editingItem ? t('playlist.edit') : t('playlist.addUrl')}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveItem} className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="title">Title</Label>
+              <Input
+                id="title"
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                placeholder="Power BI Operasional"
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="url">URL</Label>
+              <Input
+                id="url"
+                className="font-mono text-xs"
+                value={formUrl}
+                onChange={(e) => setFormUrl(e.target.value)}
+                placeholder="https://app.powerbi.com/..."
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="duration">Duration (minutes)</Label>
+              <Input
+                id="duration"
+                type="number"
+                min={1}
+                value={formMinutes}
+                onChange={(e) => setFormMinutes(e.target.value)}
+                required
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formAutoRefresh}
+                onChange={(e) => setFormAutoRefresh(e.target.checked)}
+                className="rounded border-input"
+              />
+              Auto-refresh on switch
+            </label>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setUrlModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Save</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
