@@ -127,6 +127,7 @@ pub fn open_display_window(
                 .inner_size(*sw as f64, *sh as f64)
                 .decorations(false)
                 .fullscreen(layout_mode == "single")
+                .skip_taskbar(true)
                 .always_on_top(false)
                 .build()
                 .map_err(|e| format!("Failed to create display window: {e}"))?;
