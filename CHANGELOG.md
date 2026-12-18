@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to `dashcycle` will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-18
+
+### Added
+- **2-Window Tauri v2 Architecture:** Main Dashboard (touch-friendly media controller) and borderless fullscreen Pop-out Display Window for extended TV monitors.
+- **Rotation Engine (`scheduler.rs`):** Per-second countdown timer with Play, Pause, Stop, Next, Prev, Force Refresh, and on-demand Jump-to-Item.
+- **Multi-Monitor Detection (`monitor.rs`):** Automatic monitor enumeration and target TV selection.
+- **Local Config (`config.rs`):** Persistent `config.json` storage for playlist items, theme, language, and target monitor.
+- **UI & Theme:** Built with `shadcn/ui`, `@karawangdev/karawang-theme` (Sanggabuana Dark & Pakisjaya Light), and `@karawangdev/karawang-sans` typography.
+- **i18n & About:** Full English (EN) and Indonesian (ID) support, plus About section inside Settings.
