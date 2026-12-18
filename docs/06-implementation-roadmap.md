@@ -23,3 +23,8 @@
 - [ ] Pengujian skenario 24 jam dengan halaman Web dan Power BI Service (termasuk verifikasi *session persistence* login).
 - [ ] Buat `README.md` lengkap (fitur, screenshot, cara build, lisensi MIT/Apache-2.0) untuk rilis open-source.
 - [ ] Build installer Windows (`.msi` / `.exe` NSIS) dan uji coba di perangkat mini PC + TV target.
+
+## Phase 5 (v0.5.0): Multi-Sequence / Multi-Screen
+- [ ] Refactor `config.json` dari single `playlist[]` menjadi `screens[]` (masing-masing screen memiliki `target_monitor_name`, `layout`, dan `playlist[]` independen).
+- [ ] Jalankan scheduler independen per screen di `scheduler.rs`.
+- [ ] Tambahkan Screen/Channel switcher di Main Dashboard agar pengguna bisa mengontrol beberapa TV sekaligus dari satu layar kontrol.
