@@ -91,8 +91,8 @@ pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
                         navigate_display(&app, &next_url);
                     }
                 }
+                emit_snapshot(&app, &inner);
             }
-            emit_snapshot(&app, &inner);
         }
     });
 }
