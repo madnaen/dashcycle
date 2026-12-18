@@ -68,7 +68,20 @@ pub fn run() {
             if auto_play {
                 let target_mon = cfg.settings.target_monitor_name.clone();
                 let initial_url = first_enabled.map(|i| i.url.clone());
-                let _ = open_display_window(app.handle().clone(), target_mon, initial_url);
+                let layout = Some(cfg.settings.display_layout.clone());
+                let urls: Vec<String> = cfg
+                    .playlist
+                    .iter()
+                    .filter(|i| i.enabled)
+                    .map(|i| i.url.clone())
+                    .collect();
+                let _ = open_display_window(
+                    app.handle().clone(),
+                    target_mon,
+                    initial_url,
+                    layout,
+                    Some(urls),
+                );
             }
 
             let shared: SharedScheduler = Arc::new(Mutex::new(SchedulerInner {

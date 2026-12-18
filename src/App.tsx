@@ -53,6 +53,7 @@ import type {
   RotationSnapshot,
   Language,
   Theme,
+  DisplayLayout,
 } from '@/types';
 
 function formatTimer(seconds: number): string {
@@ -181,12 +182,14 @@ export default function App() {
     if (snapshot.display_open) {
       await invoke('close_display_window');
     } else {
+      const enabled = config?.playlist.filter((i) => i.enabled) ?? [];
       const activeItem =
-        config?.playlist.find((i) => i.id === snapshot.current_item_id) ??
-        config?.playlist[0];
+        enabled.find((i) => i.id === snapshot.current_item_id) ?? enabled[0];
       await invoke('open_display_window', {
         monitorName: config?.settings.target_monitor_name ?? null,
         initialUrl: activeItem?.url ?? null,
+        layout: config?.settings.display_layout ?? 'single',
+        urls: enabled.map((i) => i.url),
       });
     }
     const state = await invoke<RotationSnapshot>('get_rotation_state');
@@ -721,6 +724,35 @@ export default function App() {
                     Import
                   </span>
                 </label>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label>Display Layout</Label>
+                <Select
+                  value={config?.settings.display_layout ?? 'single'}
+                  onValueChange={async (v) => {
+                    if (!config) return;
+                    await persistConfig({
+                      ...config,
+                      settings: { ...config.settings, display_layout: v as DisplayLayout },
+                    });
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="single">Single Page (Recommended)</SelectItem>
+                    <SelectItem value="split2">Split 2 (Side-by-Side)</SelectItem>
+                    <SelectItem value="grid4">Grid 4 (2x2)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {(config?.settings.display_layout === 'split2' ||
+                  config?.settings.display_layout === 'grid4') && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    Uses more RAM &amp; CPU (renders multiple pages simultaneously).
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">

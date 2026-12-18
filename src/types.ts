@@ -1,6 +1,8 @@
 export type Language = 'en' | 'id';
 export type Theme = 'dark' | 'light';
 
+export type DisplayLayout = 'single' | 'split2' | 'grid4';
+
 export interface AppSettings {
   language: Language;
   theme: Theme;
@@ -8,6 +10,7 @@ export interface AppSettings {
   auto_start: boolean;
   start_minimized: boolean;
   auto_open_display: boolean;
+  display_layout?: DisplayLayout;
 }
 
 export interface PlaylistItem {

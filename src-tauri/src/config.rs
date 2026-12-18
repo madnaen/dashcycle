@@ -3,6 +3,10 @@ use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
+fn default_layout() -> String {
+    "single".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
     pub language: String,
@@ -11,6 +15,8 @@ pub struct AppSettings {
     pub auto_start: bool,
     pub start_minimized: bool,
     pub auto_open_display: bool,
+    #[serde(default = "default_layout")]
+    pub display_layout: String,
 }
 
 impl Default for AppSettings {
@@ -22,6 +28,7 @@ impl Default for AppSettings {
             auto_start: false,
             start_minimized: false,
             auto_open_display: true,
+            display_layout: "single".to_string(),
         }
     }
 }
