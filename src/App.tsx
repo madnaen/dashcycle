@@ -468,7 +468,18 @@ export default function App() {
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
-                <Label>Target Monitor (TV)</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Target Monitor (TV)</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => invoke('identify_monitors')}
+                  >
+                    Identify
+                  </Button>
+                </div>
                 <Select
                   value={config?.settings.target_monitor_name ?? ''}
                   onValueChange={handleSelectMonitor}
@@ -484,6 +495,41 @@ export default function App() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1 border-t">
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config?.settings.auto_start ?? false}
+                    onChange={async (e) => {
+                      if (!config) return;
+                      const enabled = e.target.checked;
+                      await invoke('set_autostart', { enabled }).catch(() => {});
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, auto_start: enabled },
+                      });
+                    }}
+                    className="rounded border-input"
+                  />
+                  Auto-start on system boot
+                </label>
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config?.settings.auto_open_display ?? true}
+                    onChange={async (e) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, auto_open_display: e.target.checked },
+                      });
+                    }}
+                    className="rounded border-input"
+                  />
+                  Auto-open TV &amp; play on launch
+                </label>
               </div>
 
               <div className="flex flex-col gap-1.5">

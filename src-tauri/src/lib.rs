@@ -3,12 +3,18 @@ mod monitor;
 mod scheduler;
 
 use config::{load_config_from_disk, save_config_to_disk, AppConfig};
+use monitor::{open_display_window};
 use scheduler::{
     force_refresh, get_rotation_state, jump_to_item, next_item, pause_rotation, play_rotation,
     prev_item, spawn_scheduler, PlaybackStatus, SchedulerInner, SharedScheduler,
 };
 use std::sync::Arc;
-use tauri::{AppHandle, Manager, State};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    AppHandle, Manager, State,
+};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tokio::sync::Mutex;
 
 #[tauri::command]
@@ -29,21 +35,43 @@ async fn save_config(
     Ok(())
 }
 
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let manager = app.autolaunch();
+    if enabled {
+        manager.enable().map_err(|e| format!("Failed to enable autostart: {e}"))?;
+    } else {
+        manager.disable().map_err(|e| format!("Failed to disable autostart: {e}"))?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![]),
+        ))
         .setup(|app| {
             let cfg = load_config_from_disk(app.handle()).unwrap_or_default();
-            let initial_duration = cfg
-                .playlist
-                .iter()
-                .find(|i| i.enabled)
-                .map(|i| i.duration_seconds)
-                .unwrap_or(1800);
+            let first_enabled = cfg.playlist.iter().find(|i| i.enabled);
+            let initial_duration = first_enabled.map(|i| i.duration_seconds).unwrap_or(1800);
+            let auto_play = cfg.settings.auto_open_display && first_enabled.is_some();
+
+            if auto_play {
+                let target_mon = cfg.settings.target_monitor_name.clone();
+                let initial_url = first_enabled.map(|i| i.url.clone());
+                let _ = open_display_window(app.handle().clone(), target_mon, initial_url);
+            }
 
             let shared: SharedScheduler = Arc::new(Mutex::new(SchedulerInner {
-                status: PlaybackStatus::Paused,
+                status: if auto_play {
+                    PlaybackStatus::Playing
+                } else {
+                    PlaybackStatus::Paused
+                },
                 current_index: 0,
                 remaining_seconds: initial_duration,
                 config: cfg,
@@ -51,14 +79,41 @@ pub fn run() {
 
             app.manage(shared.clone());
             spawn_scheduler(app.handle().clone(), shared);
+
+            // System Tray
+            let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit dashcycle", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
+
+            let mut tray_builder = TrayIconBuilder::new().menu(&menu);
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            tray_builder
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    "quit" => {
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .build(app)?;
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_config,
             save_config,
+            set_autostart,
             monitor::list_monitors,
             monitor::open_display_window,
             monitor::close_display_window,
+            monitor::identify_monitors,
             get_rotation_state,
             play_rotation,
             pause_rotation,

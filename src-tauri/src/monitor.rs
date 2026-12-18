@@ -117,3 +117,35 @@ pub fn reload_display(app: &AppHandle) {
         let _ = win.eval("window.location.reload()");
     }
 }
+
+#[tauri::command]
+pub fn identify_monitors(app: AppHandle) -> Result<(), String> {
+    let monitors = list_monitors(app.clone())?;
+    for (idx, m) in monitors.into_iter().enumerate() {
+        let label = format!("identify-{idx}");
+        if let Some(existing) = app.get_webview_window(&label) {
+            let _ = existing.close();
+        }
+        let html = format!(
+            "<html><body style='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#090d0b;color:#10b981;font-family:sans-serif;border:4px solid #10b981;box-sizing:border-box;'><div style='text-align:center'><div style='font-size:48px;font-weight:800'>{}</div><div style='font-size:20px;color:#a1a1aa'>{}x{}</div></div></body></html>",
+            m.name, m.width, m.height
+        );
+        let url_str = format!("data:text/html,{}", html.replace('#', "%23"));
+        if let Ok(parsed) = url_str.parse() {
+            if let Ok(win) = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed))
+                .position((m.x + (m.width as i32 / 2) - 200) as f64, (m.y + (m.height as i32 / 2) - 100) as f64)
+                .inner_size(400.0, 200.0)
+                .decorations(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .build()
+            {
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                    let _ = win.close();
+                });
+            }
+        }
+    }
+    Ok(())
+}
