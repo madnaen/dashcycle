@@ -21,6 +21,8 @@ import {
   ArrowDown,
   Download,
   Upload,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
@@ -101,6 +103,30 @@ export default function App() {
       unlisten.then((fn) => fn());
     };
   }, [i18n]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (urlModalOpen) return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        invoke(snapshot.status === 'playing' ? 'pause_rotation' : 'play_rotation');
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        invoke('next_item');
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        invoke('prev_item');
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        invoke('force_refresh');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [urlModalOpen, snapshot.status]);
 
   const persistConfig = async (next: AppConfig) => {
     setConfig(next);
@@ -207,6 +233,14 @@ export default function App() {
     [next[idx], next[target]] = [next[target], next[idx]];
     const reindexed = next.map((item, i) => ({ ...item, order: i }));
     await persistConfig({ ...config, playlist: reindexed });
+  };
+
+  const handleToggleItemEnabled = async (id: string) => {
+    if (!config) return;
+    const nextPlaylist = config.playlist.map((item) =>
+      item.id === id ? { ...item, enabled: !item.enabled } : item,
+    );
+    await persistConfig({ ...config, playlist: nextPlaylist });
   };
 
   const handleExportConfig = () => {
@@ -499,6 +533,20 @@ export default function App() {
                       aria-label="Move down"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() => handleToggleItemEnabled(item.id)}
+                      aria-label={item.enabled ? 'Disable' : 'Enable'}
+                      title={item.enabled ? 'Disable' : 'Enable'}
+                    >
+                      {item.enabled ? (
+                        <Eye className="h-3.5 w-3.5" />
+                      ) : (
+                        <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                      )}
                     </Button>
                     <Button
                       variant="ghost"

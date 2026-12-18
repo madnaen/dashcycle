@@ -75,6 +75,7 @@ pub fn run() {
                 current_index: 0,
                 remaining_seconds: initial_duration,
                 config: cfg,
+                _keep_awake: None,
             }));
 
             app.manage(shared.clone());

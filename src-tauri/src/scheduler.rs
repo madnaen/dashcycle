@@ -27,6 +27,23 @@ pub struct SchedulerInner {
     pub current_index: usize,
     pub remaining_seconds: u64,
     pub config: AppConfig,
+    pub _keep_awake: Option<keepawake::KeepAwake>,
+}
+
+fn sync_keep_awake(inner: &mut SchedulerInner) {
+    if inner.status == PlaybackStatus::Playing {
+        if inner._keep_awake.is_none() {
+            inner._keep_awake = keepawake::Builder::default()
+                .display(true)
+                .idle(true)
+                .reason("dashcycle is actively rotating dashboards")
+                .app_name("dashcycle")
+                .create()
+                .ok();
+        }
+    } else {
+        inner._keep_awake = None;
+    }
 }
 
 pub type SharedScheduler = Arc<Mutex<SchedulerInner>>;
@@ -96,6 +113,7 @@ pub async fn play_rotation(
 ) -> Result<RotationSnapshot, String> {
     let mut inner = state.lock().await;
     inner.status = PlaybackStatus::Playing;
+    sync_keep_awake(&mut inner);
     let target = {
         let items = enabled_items(&inner.config);
         items
@@ -120,6 +138,7 @@ pub async fn pause_rotation(
 ) -> Result<RotationSnapshot, String> {
     let mut inner = state.lock().await;
     inner.status = PlaybackStatus::Paused;
+    sync_keep_awake(&mut inner);
     let snap = build_snapshot(&app, &inner);
     emit_snapshot(&app, &inner);
     Ok(snap)

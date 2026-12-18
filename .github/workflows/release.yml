@@ -1,4 +1,4 @@
-name: Release Windows Installer
+name: Release Multiplatform Installers
 
 on:
   push:
@@ -9,8 +9,21 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
-    runs-on: windows-latest
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+          - platform: macos-latest
+            args: '--target aarch64-apple-darwin'
+          - platform: macos-latest
+            args: '--target x86_64-apple-darwin'
+          - platform: ubuntu-22.04
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +35,14 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - name: Install dependencies
         run: npm ci
@@ -33,6 +54,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'dashcycle ${{ github.ref_name }}'
-          releaseBody: 'Windows installer (.msi / .exe) for dashcycle.'
+          releaseBody: 'Multiplatform installers (Windows, macOS, Linux) for dashcycle.'
           releaseDraft: false
           prerelease: false
+          args: ${{ matrix.args }}

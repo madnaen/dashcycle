@@ -5,6 +5,14 @@ All notable changes to `dashcycle` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-18
+
+### Added
+- **Multiplatform Keep Awake (`keepawake`):** Prevents display sleep across Windows, macOS, and Linux while rotation is active.
+- **Enable/Disable Playlist Item:** Toggle individual URLs on/off without deleting them.
+- **Keyboard Shortcuts:** `Space` (Play/Pause), `ArrowLeft`/`ArrowRight` (Prev/Next), `R` (Force Refresh).
+- **Multiplatform CI/CD (`release.yml`):** Automated builds for Windows, macOS (Apple Silicon & Intel), and Linux on `v*` tags.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
