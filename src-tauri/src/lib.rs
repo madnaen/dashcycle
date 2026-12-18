@@ -113,6 +113,7 @@ pub fn run() {
             monitor::list_monitors,
             monitor::open_display_window,
             monitor::close_display_window,
+            monitor::open_login_window,
             monitor::identify_monitors,
             get_rotation_state,
             play_rotation,

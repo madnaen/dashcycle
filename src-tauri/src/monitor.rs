@@ -119,6 +119,31 @@ pub fn reload_display(app: &AppHandle) {
 }
 
 #[tauri::command]
+pub fn open_login_window(app: AppHandle, url: String) -> Result<(), String> {
+    let label = "login";
+    if let Some(existing) = app.get_webview_window(label) {
+        let _ = existing.set_focus();
+        if let Ok(parsed) = url.parse() {
+            let _ = existing.navigate(parsed);
+        }
+        return Ok(());
+    }
+
+    let parsed_url: tauri::Url = url
+        .parse()
+        .map_err(|e| format!("Invalid URL '{url}': {e}"))?;
+
+    WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed_url))
+        .title("dashcycle - Login")
+        .inner_size(960.0, 680.0)
+        .center()
+        .build()
+        .map_err(|e| format!("Failed to create login window: {e}"))?;
+
+    Ok(())
+}
+
+#[tauri::command]
 pub fn identify_monitors(app: AppHandle) -> Result<(), String> {
     let monitors = list_monitors(app.clone())?;
     for (idx, m) in monitors.into_iter().enumerate() {

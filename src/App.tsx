@@ -16,6 +16,7 @@ import {
   ListMusic,
   SlidersHorizontal,
   ExternalLink,
+  LogIn,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
@@ -436,6 +437,16 @@ export default function App() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => invoke('open_login_window', { url: item.url })}
+                      aria-label="Login"
+                      title="Login"
+                    >
+                      <LogIn className="h-3.5 w-3.5" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
