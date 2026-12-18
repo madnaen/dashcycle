@@ -17,6 +17,10 @@ import {
   SlidersHorizontal,
   ExternalLink,
   LogIn,
+  ArrowUp,
+  ArrowDown,
+  Download,
+  Upload,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
@@ -193,6 +197,45 @@ export default function App() {
     if (!config) return;
     const nextPlaylist = config.playlist.filter((i) => i.id !== id);
     await persistConfig({ ...config, playlist: nextPlaylist });
+  };
+
+  const handleMoveItem = async (idx: number, direction: -1 | 1) => {
+    if (!config) return;
+    const target = idx + direction;
+    if (target < 0 || target >= config.playlist.length) return;
+    const next = [...config.playlist];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    const reindexed = next.map((item, i) => ({ ...item, order: i }));
+    await persistConfig({ ...config, playlist: reindexed });
+  };
+
+  const handleExportConfig = () => {
+    if (!config) return;
+    const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'dashcycle-config.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportConfig = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as AppConfig;
+      if (parsed && parsed.settings && Array.isArray(parsed.playlist)) {
+        await persistConfig(parsed);
+        await i18n.changeLanguage(parsed.settings.language);
+        document.documentElement.classList.toggle('dark', parsed.settings.theme === 'dark');
+      }
+    } catch {
+      // ignore invalid JSON
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleThemeChange = async (theme: Theme) => {
@@ -428,7 +471,7 @@ export default function App() {
               </Button>
             </CardHeader>
             <CardContent className="flex-1 overflow-y-auto divide-y pt-2">
-              {config?.playlist.map((item) => (
+              {config?.playlist.map((item, idx) => (
                 <div key={item.id} className="flex items-center justify-between gap-2 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{item.title}</p>
@@ -436,11 +479,31 @@ export default function App() {
                       {item.url}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="h-7 w-7"
+                      disabled={idx === 0}
+                      onClick={() => handleMoveItem(idx, -1)}
+                      aria-label="Move up"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      disabled={idx === (config?.playlist.length ?? 0) - 1}
+                      onClick={() => handleMoveItem(idx, 1)}
+                      aria-label="Move down"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
                       onClick={() => invoke('open_login_window', { url: item.url })}
                       aria-label="Login"
                       title="Login"
@@ -450,7 +513,7 @@ export default function App() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="h-7 w-7"
                       onClick={() => openEditModal(item)}
                       aria-label={t('playlist.edit')}
                     >
@@ -459,7 +522,7 @@ export default function App() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-destructive"
+                      className="h-7 w-7 text-destructive"
                       onClick={() => handleDeleteItem(item.id)}
                       aria-label={t('playlist.delete')}
                     >
@@ -540,6 +603,31 @@ export default function App() {
                     className="rounded border-input"
                   />
                   Auto-open TV &amp; play on launch
+                </label>
+              </div>
+
+              <div className="flex items-center gap-2 pt-2 border-t">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 gap-1.5 text-xs"
+                  onClick={handleExportConfig}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export
+                </Button>
+                <label className="flex-1">
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleImportConfig}
+                    className="hidden"
+                  />
+                  <span className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-accent hover:text-accent-foreground cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    Import
+                  </span>
                 </label>
               </div>
 

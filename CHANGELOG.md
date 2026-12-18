@@ -5,6 +5,14 @@ All notable changes to `dashcycle` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-18
+
+### Added
+- **Minimize to Tray on Close:** Closing the main dashboard hides it to the System Tray so TV playback continues uninterrupted.
+- **Playlist Reorder:** Up/Down buttons in Settings to reorder playlist items.
+- **Export / Import Config:** Backup and restore `dashcycle-config.json` across mini PCs.
+- **GitHub Actions Release:** Automated Windows `.msi` / `.exe` installer builds on `v*` tags.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
