@@ -89,6 +89,8 @@ export default function App() {
   const [formMinutes, setFormMinutes] = useState('30');
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
 
   useEffect(() => {
     async function init() {
@@ -210,6 +212,37 @@ export default function App() {
     };
     await persistConfig({ ...config, screens: [...config.screens, newScreen] });
     setActiveScreenId(newScreen.id);
+  };
+
+  const handleOpenRename = () => {
+    if (!activeScreen) return;
+    setRenameValue(activeScreen.name);
+    setRenameOpen(true);
+  };
+
+  const handleRenameScreen = async () => {
+    const trimmed = renameValue.trim();
+    if (!trimmed || !activeScreen) return;
+    await updateActiveScreen((s) => ({ ...s, name: trimmed }));
+    setRenameOpen(false);
+  };
+
+  const handleDeleteScreen = async (screenId: string) => {
+    if (!config || config.screens.length <= 1) return;
+    const snap = snapshots[screenId];
+    if (snap?.status === 'playing') {
+      await invoke('pause_rotation', { screenId });
+    }
+    if (snap?.display_open) {
+      await invoke('close_display_window', { screenId });
+    }
+    const remaining = config.screens.filter((s) => s.id !== screenId);
+    await persistConfig({ ...config, screens: remaining });
+    if (activeScreenId === screenId && remaining.length > 0) {
+      setActiveScreenId(remaining[0].id);
+    }
+    const states = await invoke<Record<string, RotationSnapshot>>('get_rotation_states');
+    setSnapshots(states);
   };
 
   const handleToggleDisplay = async () => {
@@ -401,6 +434,28 @@ export default function App() {
             >
               <Plus className="h-3.5 w-3.5" />
             </Button>
+            {activeScreen && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={handleOpenRename}
+                title="Rename Screen"
+              >
+                <Pencil className="h-3 w-3" />
+              </Button>
+            )}
+            {config && config.screens.length > 1 && activeScreen && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-destructive hover:text-destructive"
+                onClick={() => handleDeleteScreen(activeScreen.id)}
+                title={`Delete ${activeScreen.name}`}
+              >
+                <Trash2 className="h-3 w-3" />
+              </Button>
+            )}
           </div>
         </div>
 
@@ -1026,6 +1081,39 @@ export default function App() {
             </label>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setUrlModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Save</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rename Screen / Playlist Dialog */}
+      <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename Screen</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleRenameScreen();
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="screen-name">Screen / Playlist Name</Label>
+              <Input
+                id="screen-name"
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                placeholder="e.g. Lobby TV, Monitoring 1"
+                autoFocus
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRenameOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit">Save</Button>
