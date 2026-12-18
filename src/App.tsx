@@ -80,6 +80,7 @@ export default function App() {
   const [formUrl, setFormUrl] = useState('');
   const [formMinutes, setFormMinutes] = useState('30');
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
+  const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
 
   useEffect(() => {
     async function init() {
@@ -105,8 +106,51 @@ export default function App() {
   }, [i18n]);
 
   useEffect(() => {
+    let wasOffline = !navigator.onLine;
+    const onOffline = () => {
+      wasOffline = true;
+    };
+    const onOnline = () => {
+      if (wasOffline) {
+        wasOffline = false;
+        invoke('force_refresh');
+      }
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (urlModalOpen) return;
+      if (urlModalOpen || quitConfirmOpen) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === 'q') {
+        e.preventDefault();
+        setQuitConfirmOpen(true);
+        return;
+      }
+      if (mod && key === ',') {
+        e.preventDefault();
+        setView('manage');
+        return;
+      }
+      if (mod && key === 'o') {
+        e.preventDefault();
+        handleToggleDisplay();
+        return;
+      }
+      if (mod && key === 'r') {
+        e.preventDefault();
+        invoke('force_refresh');
+        return;
+      }
+
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -119,14 +163,14 @@ export default function App() {
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
         invoke('prev_item');
-      } else if (e.key === 'r' || e.key === 'R') {
+      } else if (key === 'r' && !mod) {
         e.preventDefault();
         invoke('force_refresh');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [urlModalOpen, snapshot.status]);
+  }, [urlModalOpen, quitConfirmOpen, snapshot.status, snapshot.display_open]);
 
   const persistConfig = async (next: AppConfig) => {
     setConfig(next);
@@ -898,6 +942,26 @@ export default function App() {
               <Button type="submit">Save</Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quit Confirmation Dialog (Cmd/Ctrl+Q) */}
+      <Dialog open={quitConfirmOpen} onOpenChange={setQuitConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Quit dashcycle?</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Closing dashcycle will also stop the TV display rotation.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setQuitConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => invoke('quit_app')}>
+              Quit
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

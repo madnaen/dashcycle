@@ -46,6 +46,11 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -121,6 +126,7 @@ pub fn run() {
             get_config,
             save_config,
             set_autostart,
+            quit_app,
             monitor::list_monitors,
             monitor::open_display_window,
             monitor::close_display_window,
