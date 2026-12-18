@@ -280,7 +280,7 @@ export default function App() {
   const openAddModal = () => {
     setEditingItem(null);
     setFormTitle('');
-    setFormUrl('https://');
+    setFormUrl('');
     setFormMinutes('30');
     setFormAutoRefresh(false);
     setUrlModalOpen(true);
@@ -297,7 +297,17 @@ export default function App() {
 
   const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeScreen || !formTitle.trim() || !formUrl.trim()) return;
+    const rawUrl = formUrl.trim();
+    if (!activeScreen || !rawUrl) return;
+    const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    let resolvedTitle = formTitle.trim();
+    if (!resolvedTitle) {
+      try {
+        resolvedTitle = new URL(normalizedUrl).hostname.replace(/^www\./i, '');
+      } catch {
+        resolvedTitle = rawUrl;
+      }
+    }
     const duration_seconds = Math.max(5, Number(formMinutes) * 60 || 1800);
 
     let nextPlaylist: PlaylistItem[];
@@ -306,8 +316,8 @@ export default function App() {
         item.id === editingItem.id
           ? {
               ...item,
-              title: formTitle.trim(),
-              url: formUrl.trim(),
+              title: resolvedTitle,
+              url: normalizedUrl,
               duration_seconds,
               auto_refresh: formAutoRefresh,
             }
@@ -316,8 +326,8 @@ export default function App() {
     } else {
       const newItem: PlaylistItem = {
         id: `item-${Date.now()}`,
-        title: formTitle.trim(),
-        url: formUrl.trim(),
+        title: resolvedTitle,
+        url: normalizedUrl,
         duration_seconds,
         auto_refresh: formAutoRefresh,
         enabled: true,
@@ -1039,13 +1049,12 @@ export default function App() {
           </DialogHeader>
           <form onSubmit={handleSaveItem} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="title">Title</Label>
+              <Label htmlFor="title">Title (optional)</Label>
               <Input
                 id="title"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="Power BI Operasional"
-                required
+                placeholder="Auto from domain if empty"
               />
             </div>
             <div className="flex flex-col gap-1.5">
@@ -1055,7 +1064,8 @@ export default function App() {
                 className="font-mono text-xs"
                 value={formUrl}
                 onChange={(e) => setFormUrl(e.target.value)}
-                placeholder="https://app.powerbi.com/..."
+                placeholder="app.powerbi.com/... (https:// auto)"
+                autoFocus
                 required
               />
             </div>
