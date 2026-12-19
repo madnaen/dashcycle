@@ -23,6 +23,8 @@ import {
   Upload,
   Eye,
   EyeOff,
+  Copy,
+  GripVertical,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
@@ -88,7 +90,9 @@ export default function App() {
   const [formTitle, setFormTitle] = useState('');
   const [formUrl, setFormUrl] = useState('');
   const [formMinutes, setFormMinutes] = useState('30');
+  const [formZoom, setFormZoom] = useState('100');
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
+  const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -283,6 +287,7 @@ export default function App() {
     setFormTitle('');
     setFormUrl('');
     setFormMinutes('30');
+    setFormZoom('100');
     setFormAutoRefresh(false);
     setUrlModalOpen(true);
   };
@@ -292,6 +297,7 @@ export default function App() {
     setFormTitle(item.title);
     setFormUrl(item.url);
     setFormMinutes(String(Math.max(1, Math.round(item.duration_seconds / 60))));
+    setFormZoom(String(item.zoom_percent ?? 100));
     setFormAutoRefresh(item.auto_refresh);
     setUrlModalOpen(true);
   };
@@ -310,6 +316,7 @@ export default function App() {
       }
     }
     const duration_seconds = Math.max(5, Number(formMinutes) * 60 || 1800);
+    const zoom_percent = Math.min(200, Math.max(50, Number(formZoom) || 100));
 
     let nextPlaylist: PlaylistItem[];
     if (editingItem) {
@@ -320,6 +327,7 @@ export default function App() {
               title: resolvedTitle,
               url: normalizedUrl,
               duration_seconds,
+              zoom_percent,
               auto_refresh: formAutoRefresh,
             }
           : item,
@@ -330,6 +338,7 @@ export default function App() {
         title: resolvedTitle,
         url: normalizedUrl,
         duration_seconds,
+        zoom_percent,
         auto_refresh: formAutoRefresh,
         enabled: true,
         order: activeScreen.playlist.length,
@@ -345,6 +354,36 @@ export default function App() {
     if (!activeScreen) return;
     const nextPlaylist = activeScreen.playlist.filter((i) => i.id !== id);
     await updateActiveScreen((s) => ({ ...s, playlist: nextPlaylist }));
+  };
+
+  const handleDuplicateItem = async (item: PlaylistItem) => {
+    if (!activeScreen) return;
+    const copy: PlaylistItem = {
+      ...item,
+      id: `item-${Date.now()}`,
+      title: `${item.title} (Copy)`,
+      order: activeScreen.playlist.length,
+    };
+    await updateActiveScreen((s) => ({ ...s, playlist: [...s.playlist, copy] }));
+  };
+
+  const handleDropItem = async (targetId: string) => {
+    if (!activeScreen || !dragItemId || dragItemId === targetId) {
+      setDragItemId(null);
+      return;
+    }
+    const items = [...activeScreen.playlist];
+    const fromIdx = items.findIndex((i) => i.id === dragItemId);
+    const toIdx = items.findIndex((i) => i.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) {
+      setDragItemId(null);
+      return;
+    }
+    const [moved] = items.splice(fromIdx, 1);
+    items.splice(toIdx, 0, moved);
+    const reindexed = items.map((item, i) => ({ ...item, order: i }));
+    setDragItemId(null);
+    await updateActiveScreen((s) => ({ ...s, playlist: reindexed }));
   };
 
   const handleMoveItem = async (idx: number, direction: -1 | 1) => {
@@ -677,7 +716,15 @@ export default function App() {
             </CardHeader>
             <CardContent className="flex-1 overflow-y-auto divide-y pt-2">
               {activeScreen?.playlist.map((item, idx) => (
-                <div key={item.id} className="flex items-center justify-between gap-2 py-2">
+                <div
+                  key={item.id}
+                  draggable
+                  onDragStart={() => setDragItemId(item.id)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => handleDropItem(item.id)}
+                  className="flex items-center justify-between gap-2 py-2 cursor-grab active:cursor-grabbing"
+                >
+                  <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{item.title}</p>
                     <p className="truncate font-mono text-xs text-muted-foreground">
@@ -728,6 +775,16 @@ export default function App() {
                       title="Login"
                     >
                       <LogIn className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() => handleDuplicateItem(item)}
+                      aria-label="Duplicate"
+                      title="Duplicate"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -820,6 +877,81 @@ export default function App() {
                       await persistConfig({
                         ...config,
                         settings: { ...config.settings, auto_open_display: enabled },
+                      });
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="watchdog" className="text-xs font-normal cursor-pointer">
+                    Watchdog (auto-skip unreachable)
+                  </Label>
+                  <Switch
+                    id="watchdog"
+                    checked={config?.settings.watchdog_enabled ?? false}
+                    onCheckedChange={async (enabled) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, watchdog_enabled: enabled },
+                      });
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="active-hours" className="text-xs font-normal cursor-pointer">
+                    Active Hours Schedule
+                  </Label>
+                  <Switch
+                    id="active-hours"
+                    checked={config?.settings.active_hours_enabled ?? false}
+                    onCheckedChange={async (enabled) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, active_hours_enabled: enabled },
+                      });
+                    }}
+                  />
+                </div>
+                {config?.settings.active_hours_enabled && (
+                  <div className="flex items-center gap-2 pl-2">
+                    <Input
+                      type="time"
+                      className="h-7 text-xs"
+                      value={config.settings.active_hours_start ?? '08:00'}
+                      onChange={async (e) => {
+                        await persistConfig({
+                          ...config,
+                          settings: { ...config.settings, active_hours_start: e.target.value },
+                        });
+                      }}
+                    />
+                    <span className="text-xs text-muted-foreground">–</span>
+                    <Input
+                      type="time"
+                      className="h-7 text-xs"
+                      value={config.settings.active_hours_end ?? '17:00'}
+                      onChange={async (e) => {
+                        await persistConfig({
+                          ...config,
+                          settings: { ...config.settings, active_hours_end: e.target.value },
+                        });
+                      }}
+                    />
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="lan-remote" className="text-xs font-normal cursor-pointer">
+                    LAN Web Remote (Port {config?.settings.remote_port ?? 4321})
+                  </Label>
+                  <Switch
+                    id="lan-remote"
+                    checked={config?.settings.remote_enabled ?? false}
+                    onCheckedChange={async (enabled) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, remote_enabled: enabled },
                       });
                     }}
                   />
@@ -1071,16 +1203,30 @@ export default function App() {
                 required
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="duration">Duration (minutes)</Label>
-              <Input
-                id="duration"
-                type="number"
-                min={1}
-                value={formMinutes}
-                onChange={(e) => setFormMinutes(e.target.value)}
-                required
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="duration">Duration (minutes)</Label>
+                <Input
+                  id="duration"
+                  type="number"
+                  min={1}
+                  value={formMinutes}
+                  onChange={(e) => setFormMinutes(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="zoom">Zoom (%)</Label>
+                <Input
+                  id="zoom"
+                  type="number"
+                  min={50}
+                  max={200}
+                  step={10}
+                  value={formZoom}
+                  onChange={(e) => setFormZoom(e.target.value)}
+                />
+              </div>
             </div>
             <div className="flex items-center justify-between gap-2 pt-1">
               <Label htmlFor="auto-refresh" className="text-xs font-normal text-muted-foreground cursor-pointer">

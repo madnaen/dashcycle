@@ -7,6 +7,22 @@ fn default_layout() -> String {
     "single".to_string()
 }
 
+fn default_zoom() -> u16 {
+    100
+}
+
+fn default_start_hour() -> String {
+    "08:00".to_string()
+}
+
+fn default_end_hour() -> String {
+    "17:00".to_string()
+}
+
+fn default_remote_port() -> u16 {
+    4321
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
     pub language: String,
@@ -17,6 +33,18 @@ pub struct AppSettings {
     pub auto_open_display: bool,
     #[serde(default = "default_layout")]
     pub display_layout: String,
+    #[serde(default)]
+    pub active_hours_enabled: bool,
+    #[serde(default = "default_start_hour")]
+    pub active_hours_start: String,
+    #[serde(default = "default_end_hour")]
+    pub active_hours_end: String,
+    #[serde(default)]
+    pub watchdog_enabled: bool,
+    #[serde(default)]
+    pub remote_enabled: bool,
+    #[serde(default = "default_remote_port")]
+    pub remote_port: u16,
 }
 
 impl Default for AppSettings {
@@ -29,6 +57,12 @@ impl Default for AppSettings {
             start_minimized: false,
             auto_open_display: true,
             display_layout: "single".to_string(),
+            active_hours_enabled: false,
+            active_hours_start: default_start_hour(),
+            active_hours_end: default_end_hour(),
+            watchdog_enabled: false,
+            remote_enabled: false,
+            remote_port: default_remote_port(),
         }
     }
 }
@@ -42,6 +76,8 @@ pub struct PlaylistItem {
     pub auto_refresh: bool,
     pub enabled: bool,
     pub order: usize,
+    #[serde(default = "default_zoom")]
+    pub zoom_percent: u16,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

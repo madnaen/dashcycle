@@ -1,6 +1,7 @@
 mod config;
 mod monitor;
 mod scheduler;
+mod remote;
 
 use config::{load_config_from_disk, save_config_to_disk, AppConfig};
 use monitor::open_display_window;
@@ -110,6 +111,7 @@ pub fn run() {
             let shared: SharedScheduler = Arc::new(Mutex::new(inner));
 
             app.manage(shared.clone());
+            remote::spawn_remote_server(app.handle().clone(), shared.clone());
             spawn_scheduler(app.handle().clone(), shared);
 
             // System Tray

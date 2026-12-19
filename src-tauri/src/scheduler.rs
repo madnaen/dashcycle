@@ -105,6 +105,50 @@ fn emit_all(app: &AppHandle, inner: &SchedulerInner) {
     let _ = app.emit("rotation-tick", snaps);
 }
 
+fn parse_hhmm(s: &str) -> Option<u32> {
+    let mut parts = s.split(':');
+    let h: u32 = parts.next()?.parse().ok()?;
+    let m: u32 = parts.next()?.parse().ok()?;
+    if h < 24 && m < 60 {
+        Some(h * 60 + m)
+    } else {
+        None
+    }
+}
+
+fn is_within_active_hours(start: &str, end: &str) -> bool {
+    let (Some(s), Some(e)) = (parse_hhmm(start), parse_hhmm(end)) else {
+        return true;
+    };
+    let now = chrono::Local::now();
+    let cur = now.format("%H:%M").to_string();
+    let cur_min = parse_hhmm(&cur).unwrap_or(0);
+    if s <= e {
+        cur_min >= s && cur_min < e
+    } else {
+        cur_min >= s || cur_min < e
+    }
+}
+
+fn is_url_reachable(url: &str) -> bool {
+    let Ok(parsed) = tauri::Url::parse(url) else {
+        return false;
+    };
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    let port = parsed.port_or_known_default().unwrap_or(80);
+    let addr = format!("{}:{}", host, port);
+    use std::net::{TcpStream, ToSocketAddrs};
+    let Ok(mut addrs) = addr.to_socket_addrs() else {
+        return false;
+    };
+    let Some(sock) = addrs.next() else {
+        return false;
+    };
+    TcpStream::connect_timeout(&sock, Duration::from_millis(1200)).is_ok()
+}
+
 pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
     tauri::async_runtime::spawn(async move {
         let mut ticker = interval(Duration::from_secs(1));
@@ -113,6 +157,31 @@ pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
             let mut inner = state.lock().await;
             let mut any_changed = false;
 
+            if inner.config.settings.active_hours_enabled {
+                let active = is_within_active_hours(
+                    &inner.config.settings.active_hours_start,
+                    &inner.config.settings.active_hours_end,
+                );
+                if !active {
+                    let mut paused_any = false;
+                    for (sid, rt) in inner.runtimes.iter_mut() {
+                        if rt.status == PlaybackStatus::Playing {
+                            rt.status = PlaybackStatus::Paused;
+                            paused_any = true;
+                            if let Some(win) = app.get_window(&screen_window_label(sid)) {
+                                let _ = win.close();
+                            }
+                        }
+                    }
+                    if paused_any {
+                        sync_keep_awake(&mut inner);
+                        emit_all(&app, &inner);
+                    }
+                    continue;
+                }
+            }
+
+            let watchdog = inner.config.settings.watchdog_enabled;
             let screens_clone = inner.config.screens.clone();
             for screen in &screens_clone {
                 let items = enabled_items(screen);
@@ -133,12 +202,22 @@ pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
                     if rt.remaining_seconds > 1 {
                         rt.remaining_seconds -= 1;
                     } else {
-                        let next_idx = (rt.current_index + 1) % items.len();
+                        let mut next_idx = (rt.current_index + 1) % items.len();
+                        if watchdog && items.len() > 1 {
+                            for offset in 0..items.len() {
+                                let cand = (rt.current_index + 1 + offset) % items.len();
+                                if is_url_reachable(&items[cand].url) {
+                                    next_idx = cand;
+                                    break;
+                                }
+                            }
+                        }
                         let next_url = items[next_idx].url.clone();
                         let next_dur = items[next_idx].duration_seconds.max(5);
+                        let next_zoom = items[next_idx].zoom_percent;
                         rt.current_index = next_idx;
                         rt.remaining_seconds = next_dur;
-                        navigate_display(&app, &screen.id, &next_url);
+                        navigate_display(&app, &screen.id, &next_url, next_zoom);
                     }
                 }
             }
@@ -178,7 +257,7 @@ pub async fn play_rotation(
             items
                 .get(idx)
                 .or_else(|| items.first())
-                .map(|item| (item.url.clone(), item.duration_seconds.max(5)))
+                .map(|item| (item.url.clone(), item.duration_seconds.max(5), item.zoom_percent))
         });
 
     let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
@@ -187,11 +266,11 @@ pub async fn play_rotation(
         remaining_seconds: 1800,
     });
     rt.status = PlaybackStatus::Playing;
-    if let Some((url, dur)) = target {
+    if let Some((url, dur, zoom)) = target {
         if rt.remaining_seconds == 0 {
             rt.remaining_seconds = dur;
         }
-        navigate_display(&app, &sid, &url);
+        navigate_display(&app, &sid, &url, zoom);
     }
     sync_keep_awake(&mut inner);
     let snaps = build_all_snapshots(&app, &inner);
@@ -235,9 +314,10 @@ pub async fn next_item(
             next_idx,
             items[next_idx].url.clone(),
             items[next_idx].duration_seconds.max(5),
+            items[next_idx].zoom_percent,
         ))
     });
-    if let Some((next_idx, url, dur)) = next_target {
+    if let Some((next_idx, url, dur, zoom)) = next_target {
         let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
             status: PlaybackStatus::Paused,
             current_index: 0,
@@ -245,7 +325,7 @@ pub async fn next_item(
         });
         rt.current_index = next_idx;
         rt.remaining_seconds = dur;
-        navigate_display(&app, &sid, &url);
+        navigate_display(&app, &sid, &url, zoom);
     }
     let snaps = build_all_snapshots(&app, &inner);
     emit_all(&app, &inner);
@@ -271,9 +351,10 @@ pub async fn prev_item(
             prev_idx,
             items[prev_idx].url.clone(),
             items[prev_idx].duration_seconds.max(5),
+            items[prev_idx].zoom_percent,
         ))
     });
-    if let Some((prev_idx, url, dur)) = prev_target {
+    if let Some((prev_idx, url, dur, zoom)) = prev_target {
         let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
             status: PlaybackStatus::Paused,
             current_index: 0,
@@ -281,7 +362,7 @@ pub async fn prev_item(
         });
         rt.current_index = prev_idx;
         rt.remaining_seconds = dur;
-        navigate_display(&app, &sid, &url);
+        navigate_display(&app, &sid, &url, zoom);
     }
     let snaps = build_all_snapshots(&app, &inner);
     emit_all(&app, &inner);
@@ -303,9 +384,9 @@ pub async fn jump_to_item(
             .iter()
             .enumerate()
             .find(|(_, i)| i.id == item_id)
-            .map(|(idx, item)| (idx, item.url.clone(), item.duration_seconds.max(5)))
+            .map(|(idx, item)| (idx, item.url.clone(), item.duration_seconds.max(5), item.zoom_percent))
     });
-    if let Some((idx, url, dur)) = target {
+    if let Some((idx, url, dur, zoom)) = target {
         let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
             status: PlaybackStatus::Paused,
             current_index: idx,
@@ -313,7 +394,7 @@ pub async fn jump_to_item(
         });
         rt.current_index = idx;
         rt.remaining_seconds = dur;
-        navigate_display(&app, &sid, &url);
+        navigate_display(&app, &sid, &url, zoom);
     }
     let snaps = build_all_snapshots(&app, &inner);
     emit_all(&app, &inner);

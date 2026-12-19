@@ -157,12 +157,14 @@ pub fn close_display_window(app: AppHandle, screen_id: Option<String>) -> Result
     Ok(())
 }
 
-pub fn navigate_display(app: &AppHandle, screen_id: &str, url: &str) {
+pub fn navigate_display(app: &AppHandle, screen_id: &str, url: &str, zoom_percent: u16) {
     let label = screen_slot_label(screen_id, 0);
     if let Some(wv) = app.get_webview(&label) {
         if let Ok(parsed) = url.parse() {
             let _ = wv.navigate(parsed);
         }
+        let scale = (zoom_percent.clamp(50, 200) as f64) / 100.0;
+        let _ = wv.set_zoom(scale);
     }
 }
 

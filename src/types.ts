@@ -11,6 +11,12 @@ export interface AppSettings {
   start_minimized: boolean;
   auto_open_display: boolean;
   display_layout?: DisplayLayout;
+  active_hours_enabled?: boolean;
+  active_hours_start?: string;
+  active_hours_end?: string;
+  watchdog_enabled?: boolean;
+  remote_enabled?: boolean;
+  remote_port?: number;
 }
 
 export interface PlaylistItem {
@@ -21,6 +27,7 @@ export interface PlaylistItem {
   auto_refresh: boolean;
   enabled: boolean;
   order: number;
+  zoom_percent?: number;
 }
 
 export interface ScreenConfig {
