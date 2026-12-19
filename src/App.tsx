@@ -514,7 +514,7 @@ export default function App() {
             <TabsList className="h-8">
               <TabsTrigger value="player" className="text-xs gap-1.5 px-2.5">
                 <ListMusic className="h-3.5 w-3.5" />
-                Player
+                {t('app.player')}
               </TabsTrigger>
               <TabsTrigger value="manage" className="text-xs gap-1.5 px-2.5">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -819,7 +819,7 @@ export default function App() {
             <CardContent className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>Target Monitor (TV)</Label>
+                  <Label>{t('settings.targetMonitor')}</Label>
                   <Button
                     type="button"
                     variant="outline"
@@ -827,7 +827,7 @@ export default function App() {
                     className="h-6 px-2 text-[11px]"
                     onClick={() => invoke('identify_monitors')}
                   >
-                    Identify
+                    {t('settings.identify')}
                   </Button>
                 </div>
                 <Select
@@ -850,7 +850,7 @@ export default function App() {
               <div className="flex flex-col gap-2.5 pt-2 border-t">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="auto-start" className="text-xs font-normal cursor-pointer">
-                    Auto-start on system boot
+                    {t('settings.autoStart')}
                   </Label>
                   <Switch
                     id="auto-start"
@@ -867,7 +867,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="auto-open" className="text-xs font-normal cursor-pointer">
-                    Auto-open TV &amp; play on launch
+                    {t('settings.autoOpen')}
                   </Label>
                   <Switch
                     id="auto-open"
@@ -883,7 +883,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="watchdog" className="text-xs font-normal cursor-pointer">
-                    Watchdog (auto-skip unreachable)
+                    {t('settings.watchdog')}
                   </Label>
                   <Switch
                     id="watchdog"
@@ -899,7 +899,7 @@ export default function App() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="active-hours" className="text-xs font-normal cursor-pointer">
-                    Active Hours Schedule
+                    {t('settings.activeHours')}
                   </Label>
                   <Switch
                     id="active-hours"
@@ -942,7 +942,7 @@ export default function App() {
                 )}
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="lan-remote" className="text-xs font-normal cursor-pointer">
-                    LAN Web Remote (Port {config?.settings.remote_port ?? 4321})
+                    {t('settings.lanRemote')} (Port {config?.settings.remote_port ?? 4321})
                   </Label>
                   <Switch
                     id="lan-remote"
@@ -967,7 +967,7 @@ export default function App() {
                   onClick={handleExportConfig}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Export
+                  {t('settings.export')}
                 </Button>
                 <label className="flex-1">
                   <input
@@ -978,13 +978,13 @@ export default function App() {
                   />
                   <span className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-accent hover:text-accent-foreground cursor-pointer">
                     <Upload className="h-3.5 w-3.5" />
-                    Import
+                    {t('settings.import')}
                   </span>
                 </label>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label>Display Layout</Label>
+                <Label>{t('settings.displayLayout')}</Label>
                 <Select
                   value={activeScreen?.display_layout ?? 'single'}
                   onValueChange={async (v) => {
@@ -1039,6 +1039,10 @@ export default function App() {
                   <SelectContent>
                     <SelectItem value="id">Bahasa Indonesia (ID)</SelectItem>
                     <SelectItem value="en">English (EN)</SelectItem>
+                    <SelectItem value="zh">中文 (ZH)</SelectItem>
+                    <SelectItem value="es">Español (ES)</SelectItem>
+                    <SelectItem value="ja">日本語 (JA)</SelectItem>
+                    <SelectItem value="fr">Français (FR)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1183,16 +1187,16 @@ export default function App() {
           </DialogHeader>
           <form onSubmit={handleSaveItem} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="title">Title (optional)</Label>
+              <Label htmlFor="title">{t('playlist.titleOptional')}</Label>
               <Input
                 id="title"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="Auto from domain if empty"
+                placeholder={t('playlist.titlePlaceholder')}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="url">URL</Label>
+              <Label htmlFor="url">{t('playlist.url')}</Label>
               <Input
                 id="url"
                 className="font-mono text-xs"
@@ -1205,7 +1209,7 @@ export default function App() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="duration">Duration (minutes)</Label>
+                <Label htmlFor="duration">{t('playlist.duration')}</Label>
                 <Input
                   id="duration"
                   type="number"
@@ -1216,7 +1220,7 @@ export default function App() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="zoom">Zoom (%)</Label>
+                <Label htmlFor="zoom">{t('playlist.zoom')}</Label>
                 <Input
                   id="zoom"
                   type="number"
@@ -1230,7 +1234,7 @@ export default function App() {
             </div>
             <div className="flex items-center justify-between gap-2 pt-1">
               <Label htmlFor="auto-refresh" className="text-xs font-normal text-muted-foreground cursor-pointer">
-                Auto-refresh on switch
+                {t('playlist.autoRefresh')}
               </Label>
               <Switch
                 id="auto-refresh"

@@ -1,4 +1,4 @@
-export type Language = 'en' | 'id';
+export type Language = 'en' | 'id' | 'zh' | 'es' | 'ja' | 'fr';
 export type Theme = 'dark' | 'light';
 
 export type DisplayLayout = 'single' | 'split2' | 'grid4';

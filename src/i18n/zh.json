@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "dashcycle",
+    "player": "播放器",
+    "openTv": "打开电视",
+    "closeTv": "关闭电视",
+    "settings": "设置",
+    "noMonitor": "未选择显示器",
+    "offlineBanner": "离线 — 正在等待网络重新连接...",
+    "addScreen": "添加屏幕",
+    "renameScreen": "重命名屏幕",
+    "screenName": "屏幕 / 播放列表名称",
+    "cancel": "取消",
+    "save": "保存",
+    "quitTitle": "退出 dashcycle？",
+    "quitDesc": "关闭 dashcycle 也将停止电视画面轮播。",
+    "quit": "退出"
+  },
+  "playback": {
+    "nowPlaying": "正在播放",
+    "nextIn": "距下次切换",
+    "paused": "已暂停",
+    "live": "直播中",
+    "play": "播放",
+    "pause": "暂停",
+    "stop": "停止",
+    "prev": "上一个",
+    "next": "下一个",
+    "refresh": "强制刷新",
+    "login": "登录"
+  },
+  "playlist": {
+    "title": "播放列表",
+    "addUrl": "添加网址",
+    "showNow": "立即显示",
+    "edit": "编辑",
+    "delete": "删除",
+    "duplicate": "复制",
+    "empty": "播放列表中暂无网址，请先添加一个。",
+    "titleOptional": "标题（可选）",
+    "titlePlaceholder": "留空则自动使用域名",
+    "url": "网址",
+    "duration": "时长（分钟）",
+    "zoom": "缩放 (%)",
+    "autoRefresh": "切换时自动刷新"
+  },
+  "settings": {
+    "targetMonitor": "目标显示器 (TV)",
+    "identify": "识别",
+    "autoStart": "开机自启动",
+    "autoOpen": "启动时自动打开电视并播放",
+    "watchdog": "看门狗（不可达时自动跳过）",
+    "activeHours": "工作时段计划",
+    "lanRemote": "局域网网页遥控",
+    "export": "导出",
+    "import": "导入",
+    "displayLayout": "显示布局",
+    "theme": "主题",
+    "language": "语言"
+  }
+}

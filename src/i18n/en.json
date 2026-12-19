@@ -1,10 +1,20 @@
 {
   "app": {
     "name": "dashcycle",
+    "player": "Player",
     "openTv": "Open TV",
     "closeTv": "Close TV",
     "settings": "Settings",
-    "noMonitor": "No Monitor Selected"
+    "noMonitor": "No Monitor Selected",
+    "offlineBanner": "Offline — waiting for network to reconnect...",
+    "addScreen": "Add Screen",
+    "renameScreen": "Rename Screen",
+    "screenName": "Screen / Playlist Name",
+    "cancel": "Cancel",
+    "save": "Save",
+    "quitTitle": "Quit dashcycle?",
+    "quitDesc": "Closing dashcycle will also stop the TV display rotation.",
+    "quit": "Quit"
   },
   "playback": {
     "nowPlaying": "Now Playing",
@@ -13,9 +23,11 @@
     "live": "LIVE",
     "play": "Play",
     "pause": "Pause",
+    "stop": "Stop",
     "prev": "Prev",
     "next": "Next",
-    "refresh": "Force Refresh"
+    "refresh": "Force Refresh",
+    "login": "Login"
   },
   "playlist": {
     "title": "Playlist",
@@ -23,6 +35,27 @@
     "showNow": "Show Now",
     "edit": "Edit",
     "delete": "Delete",
-    "empty": "No URLs in playlist yet. Add one to get started."
+    "duplicate": "Duplicate",
+    "empty": "No URLs in playlist yet. Add one to get started.",
+    "titleOptional": "Title (optional)",
+    "titlePlaceholder": "Auto from domain if empty",
+    "url": "URL",
+    "duration": "Duration (minutes)",
+    "zoom": "Zoom (%)",
+    "autoRefresh": "Auto-refresh on switch"
+  },
+  "settings": {
+    "targetMonitor": "Target Monitor (TV)",
+    "identify": "Identify",
+    "autoStart": "Auto-start on system boot",
+    "autoOpen": "Auto-open TV & play on launch",
+    "watchdog": "Watchdog (auto-skip unreachable)",
+    "activeHours": "Active Hours Schedule",
+    "lanRemote": "LAN Web Remote",
+    "export": "Export",
+    "import": "Import",
+    "displayLayout": "Display Layout",
+    "theme": "Theme",
+    "language": "Language"
   }
 }

@@ -1,28 +1,61 @@
 {
   "app": {
     "name": "dashcycle",
+    "player": "Pemutar",
     "openTv": "Buka TV",
     "closeTv": "Tutup TV",
     "settings": "Pengaturan",
-    "noMonitor": "Belum Ada Monitor"
+    "noMonitor": "Belum Pilih Monitor",
+    "offlineBanner": "Offline — menunggu koneksi internet kembali...",
+    "addScreen": "Tambah Layar",
+    "renameScreen": "Ganti Nama Layar",
+    "screenName": "Nama Layar / Playlist",
+    "cancel": "Batal",
+    "save": "Simpan",
+    "quitTitle": "Keluar dari dashcycle?",
+    "quitDesc": "Menutup dashcycle juga akan menghentikan rotasi tampilan TV.",
+    "quit": "Keluar"
   },
   "playback": {
-    "nowPlaying": "Sedang Tayang",
+    "nowPlaying": "Sedang Tampil",
     "nextIn": "Berikutnya dalam",
     "paused": "Dijeda",
-    "live": "LIVE",
+    "live": "AKTIF",
     "play": "Putar",
     "pause": "Jeda",
+    "stop": "Berhenti",
     "prev": "Sebelumnya",
     "next": "Berikutnya",
-    "refresh": "Muat Ulang"
+    "refresh": "Muat Ulang",
+    "login": "Login"
   },
   "playlist": {
     "title": "Daftar Putar",
     "addUrl": "Tambah URL",
-    "showNow": "Tayangkan",
+    "showNow": "Tampilkan",
     "edit": "Ubah",
     "delete": "Hapus",
-    "empty": "Belum ada URL di daftar putar. Tambahkan satu untuk memulai."
+    "duplicate": "Duplikat",
+    "empty": "Belum ada URL di daftar putar. Tambahkan satu untuk mulai.",
+    "titleOptional": "Judul (opsional)",
+    "titlePlaceholder": "Otomatis dari domain jika kosong",
+    "url": "URL",
+    "duration": "Durasi (menit)",
+    "zoom": "Zoom (%)",
+    "autoRefresh": "Muat ulang otomatis saat berganti"
+  },
+  "settings": {
+    "targetMonitor": "Monitor Target (TV)",
+    "identify": "Identifikasi",
+    "autoStart": "Jalankan otomatis saat boot",
+    "autoOpen": "Buka TV & putar otomatis saat dibuka",
+    "watchdog": "Watchdog (lewati otomatis jika error)",
+    "activeHours": "Jadwal Jam Aktif",
+    "lanRemote": "Remote Web LAN",
+    "export": "Ekspor",
+    "import": "Impor",
+    "displayLayout": "Tata Letak Layar",
+    "theme": "Tema",
+    "language": "Bahasa"
   }
 }

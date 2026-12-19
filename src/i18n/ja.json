@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "dashcycle",
+    "player": "プレーヤー",
+    "openTv": "TVを開く",
+    "closeTv": "TVを閉じる",
+    "settings": "設定",
+    "noMonitor": "モニター未選択",
+    "offlineBanner": "オフライン — ネットワーク再接続を待機中...",
+    "addScreen": "画面を追加",
+    "renameScreen": "画面名を変更",
+    "screenName": "画面 / プレイリスト名",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "quitTitle": "dashcycleを終了しますか？",
+    "quitDesc": "dashcycleを終了するとTVのローテーションも停止します。",
+    "quit": "終了"
+  },
+  "playback": {
+    "nowPlaying": "再生中",
+    "nextIn": "次まで",
+    "paused": "一時停止",
+    "live": "LIVE",
+    "play": "再生",
+    "pause": "一時停止",
+    "stop": "停止",
+    "prev": "前へ",
+    "next": "次へ",
+    "refresh": "強制更新",
+    "login": "ログイン"
+  },
+  "playlist": {
+    "title": "プレイリスト",
+    "addUrl": "URLを追加",
+    "showNow": "今すぐ表示",
+    "edit": "編集",
+    "delete": "削除",
+    "duplicate": "複製",
+    "empty": "URLがまだありません。追加して開始してください。",
+    "titleOptional": "タイトル（任意）",
+    "titlePlaceholder": "空欄の場合はドメイン名を使用",
+    "url": "URL",
+    "duration": "表示時間（分）",
+    "zoom": "ズーム (%)",
+    "autoRefresh": "切替時に自動更新"
+  },
+  "settings": {
+    "targetMonitor": "対象モニター (TV)",
+    "identify": "識別",
+    "autoStart": "OS起動時に自動開始",
+    "autoOpen": "起動時にTVを開いて再生",
+    "watchdog": "ウォッチドッグ（接続不可をスキップ）",
+    "activeHours": "稼働時間スケジュール",
+    "lanRemote": "LAN Webリモコン",
+    "export": "エクスポート",
+    "import": "インポート",
+    "displayLayout": "画面レイアウト",
+    "theme": "テーマ",
+    "language": "言語"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "dashcycle",
+    "player": "Reproductor",
+    "openTv": "Abrir TV",
+    "closeTv": "Cerrar TV",
+    "settings": "Ajustes",
+    "noMonitor": "Sin monitor seleccionado",
+    "offlineBanner": "Sin conexión — esperando reconexión...",
+    "addScreen": "Añadir pantalla",
+    "renameScreen": "Renombrar pantalla",
+    "screenName": "Nombre de pantalla / lista",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "quitTitle": "¿Salir de dashcycle?",
+    "quitDesc": "Cerrar dashcycle también detendrá la rotación en la TV.",
+    "quit": "Salir"
+  },
+  "playback": {
+    "nowPlaying": "Reproduciendo",
+    "nextIn": "Siguiente en",
+    "paused": "Pausado",
+    "live": "EN VIVO",
+    "play": "Reproducir",
+    "pause": "Pausar",
+    "stop": "Detener",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "refresh": "Recargar",
+    "login": "Iniciar sesión"
+  },
+  "playlist": {
+    "title": "Lista de reproducción",
+    "addUrl": "Añadir URL",
+    "showNow": "Mostrar ahora",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "duplicate": "Duplicar",
+    "empty": "Aún no hay URLs. Añade una para empezar.",
+    "titleOptional": "Título (opcional)",
+    "titlePlaceholder": "Automático desde el dominio",
+    "url": "URL",
+    "duration": "Duración (minutos)",
+    "zoom": "Zoom (%)",
+    "autoRefresh": "Recargar al cambiar"
+  },
+  "settings": {
+    "targetMonitor": "Monitor objetivo (TV)",
+    "identify": "Identificar",
+    "autoStart": "Iniciar con el sistema",
+    "autoOpen": "Abrir TV y reproducir al iniciar",
+    "watchdog": "Watchdog (saltar si no responde)",
+    "activeHours": "Horario activo",
+    "lanRemote": "Control remoto LAN",
+    "export": "Exportar",
+    "import": "Importar",
+    "displayLayout": "Diseño de pantalla",
+    "theme": "Tema",
+    "language": "Idioma"
+  }
+}
