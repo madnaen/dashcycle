@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -764,7 +765,7 @@ export default function App() {
                   <Label>Target Monitor (TV)</Label>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     className="h-6 px-2 text-[11px]"
                     onClick={() => invoke('identify_monitors')}
@@ -776,7 +777,7 @@ export default function App() {
                   value={activeScreen?.target_monitor_name ?? ''}
                   onValueChange={handleSelectMonitor}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder={t('app.noMonitor')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -789,39 +790,40 @@ export default function App() {
                 </Select>
               </div>
 
-              <div className="flex flex-col gap-2 pt-1 border-t">
-                <label className="flex items-center gap-2 text-xs cursor-pointer">
-                  <input
-                    type="checkbox"
+              <div className="flex flex-col gap-2.5 pt-2 border-t">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="auto-start" className="text-xs font-normal cursor-pointer">
+                    Auto-start on system boot
+                  </Label>
+                  <Switch
+                    id="auto-start"
                     checked={config?.settings.auto_start ?? false}
-                    onChange={async (e) => {
+                    onCheckedChange={async (enabled) => {
                       if (!config) return;
-                      const enabled = e.target.checked;
                       await invoke('set_autostart', { enabled }).catch(() => {});
                       await persistConfig({
                         ...config,
                         settings: { ...config.settings, auto_start: enabled },
                       });
                     }}
-                    className="rounded border-input"
                   />
-                  Auto-start on system boot
-                </label>
-                <label className="flex items-center gap-2 text-xs cursor-pointer">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="auto-open" className="text-xs font-normal cursor-pointer">
+                    Auto-open TV &amp; play on launch
+                  </Label>
+                  <Switch
+                    id="auto-open"
                     checked={config?.settings.auto_open_display ?? true}
-                    onChange={async (e) => {
+                    onCheckedChange={async (enabled) => {
                       if (!config) return;
                       await persistConfig({
                         ...config,
-                        settings: { ...config.settings, auto_open_display: e.target.checked },
+                        settings: { ...config.settings, auto_open_display: enabled },
                       });
                     }}
-                    className="rounded border-input"
                   />
-                  Auto-open TV &amp; play on launch
-                </label>
+                </div>
               </div>
 
               <div className="flex items-center gap-2 pt-2 border-t">
@@ -860,7 +862,7 @@ export default function App() {
                     }));
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -883,7 +885,7 @@ export default function App() {
                   value={config?.settings.theme ?? 'dark'}
                   onValueChange={(v) => handleThemeChange(v as Theme)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -899,7 +901,7 @@ export default function App() {
                   value={config?.settings.language ?? 'id'}
                   onValueChange={(v) => handleLanguageChange(v as Language)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1080,15 +1082,16 @@ export default function App() {
                 required
               />
             </div>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-              <input
-                type="checkbox"
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <Label htmlFor="auto-refresh" className="text-xs font-normal text-muted-foreground cursor-pointer">
+                Auto-refresh on switch
+              </Label>
+              <Switch
+                id="auto-refresh"
                 checked={formAutoRefresh}
-                onChange={(e) => setFormAutoRefresh(e.target.checked)}
-                className="rounded border-input"
+                onCheckedChange={setFormAutoRefresh}
               />
-              Auto-refresh on switch
-            </label>
+            </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setUrlModalOpen(false)}>
                 Cancel
