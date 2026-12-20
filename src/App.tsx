@@ -26,6 +26,7 @@ import {
   Copy,
   GripVertical,
   Lock,
+  ChevronDown,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Logo } from '@/components/Logo';
@@ -100,6 +101,7 @@ export default function App() {
   const [pinPromptOpen, setPinPromptOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -905,6 +907,21 @@ export default function App() {
                     }}
                   />
                 </div>
+              </div>
+
+              <div className="pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setAdvancedOpen((v) => !v)}
+                  className="flex w-full items-center justify-between py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <span>Advanced Settings</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${advancedOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {advancedOpen && (
+                  <div className="flex flex-col gap-2.5 pt-2">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="watchdog" className="text-xs font-normal cursor-pointer">
                     {t('settings.watchdog')}
@@ -1029,6 +1046,8 @@ export default function App() {
                         });
                       }}
                     />
+                  </div>
+                )}
                   </div>
                 )}
               </div>
