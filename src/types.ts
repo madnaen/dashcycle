@@ -17,6 +17,8 @@ export interface AppSettings {
   watchdog_enabled?: boolean;
   remote_enabled?: boolean;
   remote_port?: number;
+  pin_lock_enabled?: boolean;
+  pin_code?: string;
 }
 
 export interface PlaylistItem {

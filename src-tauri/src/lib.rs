@@ -155,6 +155,7 @@ pub fn run() {
             save_config,
             set_autostart,
             quit_app,
+            remote::get_local_ip,
             monitor::list_monitors,
             monitor::open_display_window,
             monitor::close_display_window,

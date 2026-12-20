@@ -44,6 +44,13 @@ const REMOTE_HTML: &str = r#"<!doctype html>
 </body>
 </html>"#;
 
+#[tauri::command]
+pub fn get_local_ip() -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    Some(socket.local_addr().ok()?.ip().to_string())
+}
+
 pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
     std::thread::spawn(move || {
         let port = tauri::async_runtime::block_on(async {

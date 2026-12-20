@@ -25,7 +25,9 @@ import {
   EyeOff,
   Copy,
   GripVertical,
+  Lock,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -93,6 +95,11 @@ export default function App() {
   const [formZoom, setFormZoom] = useState('100');
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
   const [dragItemId, setDragItemId] = useState<string | null>(null);
+  const [localIp, setLocalIp] = useState<string | null>(null);
+  const [settingsUnlocked, setSettingsUnlocked] = useState(false);
+  const [pinPromptOpen, setPinPromptOpen] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -140,6 +147,7 @@ export default function App() {
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
     };
+    invoke<string | null>('get_local_ip').then(setLocalIp).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -510,7 +518,23 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Tabs value={view} onValueChange={(v) => setView(v as 'player' | 'manage')}>
+          <Tabs
+            value={view}
+            onValueChange={(v) => {
+              if (
+                v === 'manage' &&
+                config?.settings.pin_lock_enabled &&
+                config.settings.pin_code &&
+                !settingsUnlocked
+              ) {
+                setPinInput('');
+                setPinError(false);
+                setPinPromptOpen(true);
+                return;
+              }
+              setView(v as 'player' | 'manage');
+            }}
+          >
             <TabsList className="h-8">
               <TabsTrigger value="player" className="text-xs gap-1.5 px-2.5">
                 <ListMusic className="h-3.5 w-3.5" />
@@ -956,6 +980,57 @@ export default function App() {
                     }}
                   />
                 </div>
+                {config?.settings.remote_enabled && (
+                  <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-2.5">
+                    <div className="rounded bg-white p-1.5 shrink-0">
+                      <QRCodeSVG
+                        value={`http://${localIp ?? '127.0.0.1'}:${config.settings.remote_port ?? 4321}`}
+                        size={72}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-[11px] font-medium">Scan from phone</p>
+                      <p className="font-mono text-[11px] text-primary break-all">
+                        http://{localIp ?? '127.0.0.1'}:{config.settings.remote_port ?? 4321}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="pin-lock" className="text-xs font-normal cursor-pointer">
+                    PIN Lock (Kiosk Mode)
+                  </Label>
+                  <Switch
+                    id="pin-lock"
+                    checked={config?.settings.pin_lock_enabled ?? false}
+                    onCheckedChange={async (enabled) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, pin_lock_enabled: enabled },
+                      });
+                    }}
+                  />
+                </div>
+                {config?.settings.pin_lock_enabled && (
+                  <div className="flex items-center gap-2 pl-2">
+                    <Input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      placeholder="4-digit PIN"
+                      className="h-7 text-xs font-mono w-32"
+                      value={config.settings.pin_code ?? ''}
+                      onChange={async (e) => {
+                        const val = e.target.value.replace(/\D/g, '').slice(0, 4);
+                        await persistConfig({
+                          ...config,
+                          settings: { ...config.settings, pin_code: val },
+                        });
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2 pt-2 border-t">
@@ -1280,6 +1355,54 @@ export default function App() {
                 Cancel
               </Button>
               <Button type="submit">Save</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* PIN Unlock Dialog */}
+      <Dialog open={pinPromptOpen} onOpenChange={setPinPromptOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="h-4 w-4" />
+              Enter PIN
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pinInput === (config?.settings.pin_code ?? '')) {
+                setSettingsUnlocked(true);
+                setPinPromptOpen(false);
+                setView('manage');
+              } else {
+                setPinError(true);
+              }
+            }}
+            className="space-y-3"
+          >
+            <Input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              value={pinInput}
+              onChange={(e) => {
+                setPinError(false);
+                setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+              }}
+              placeholder="4-digit PIN"
+              className="font-mono text-center tracking-widest"
+              autoFocus
+            />
+            {pinError && (
+              <p className="text-xs text-destructive">Incorrect PIN</p>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setPinPromptOpen(false)}>
+                {t('app.cancel')}
+              </Button>
+              <Button type="submit">Unlock</Button>
             </DialogFooter>
           </form>
         </DialogContent>
