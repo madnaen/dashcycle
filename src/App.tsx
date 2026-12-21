@@ -585,9 +585,9 @@ export default function App() {
 
       {/* Main Content */}
       {view === 'player' ? (
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-2.5 overflow-y-auto md:overflow-hidden">
           {/* Left: Music-Player Style Controller */}
-          <Card className="relative overflow-hidden col-span-7 flex flex-col justify-between min-h-0 py-4">
+          <Card className="relative overflow-hidden md:col-span-7 flex flex-col justify-between min-h-[260px] md:min-h-0 py-4">
             {/* Ambient blurred web snapshot + fading emerald gradient overlay */}
             <div
               aria-hidden="true"
@@ -699,7 +699,7 @@ export default function App() {
           </Card>
 
           {/* Right: Compact Tap-to-Play Queue */}
-          <Card className="col-span-5 flex flex-col min-h-0 py-3">
+          <Card className="md:col-span-5 flex flex-col min-h-[180px] md:min-h-0 py-3">
             <CardHeader className="flex flex-row items-center justify-between pb-2 border-b space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {t('playlist.title')} ({activeScreen?.playlist.length ?? 0})
@@ -751,8 +751,8 @@ export default function App() {
       ) : (
         /* Dedicated Manage, Settings & About View */
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-0.5">
-          <div className="grid grid-cols-12 gap-2.5 shrink-0">
-          <Card className="col-span-7 flex flex-col min-h-0 py-3">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 shrink-0">
+          <Card className="md:col-span-7 flex flex-col min-h-0 py-3">
             <CardHeader className="flex flex-row items-center justify-between pb-2 border-b space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {t('playlist.title')}
@@ -858,7 +858,7 @@ export default function App() {
             </CardContent>
           </Card>
 
-          <Card className="col-span-5 flex flex-col gap-3 py-3">
+          <Card className="md:col-span-5 flex flex-col gap-3 py-3">
             <CardHeader className="pb-2 border-b">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {t('app.settings')}
@@ -1183,9 +1183,9 @@ export default function App() {
           </div>
 
           {/* About Section inside Settings */}
-          <div className="grid grid-cols-12 gap-2.5 shrink-0">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 shrink-0">
           {/* Left: App & Developer */}
-          <Card className="col-span-5 flex flex-col justify-between py-4">
+          <Card className="md:col-span-5 flex flex-col justify-between py-4">
             <CardHeader className="pb-2">
               <div className="flex items-center gap-2.5">
                 <Logo className="h-9 w-9" />
@@ -1225,7 +1225,7 @@ export default function App() {
           </Card>
 
           {/* Right: Theme Illustration + KarawangSans Font Preview */}
-          <div className="col-span-7 flex flex-col gap-2.5 min-h-0">
+          <div className="md:col-span-7 flex flex-col gap-2.5 min-h-0">
             <Card className="flex-1 flex flex-col justify-between py-3 overflow-hidden relative">
               <CardHeader className="pb-1.5 relative z-10 flex flex-row items-start justify-between space-y-0">
                 <div>
