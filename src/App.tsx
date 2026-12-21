@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { check } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
 import { useTranslation } from 'react-i18next';
 import {
   Play,
@@ -124,6 +126,21 @@ export default function App() {
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [activeScreenId, setActiveScreenId] = useState<string>('screen-1');
   const [snapshots, setSnapshots] = useState<Record<string, RotationSnapshot>>({});
+  const [updateStatus, setUpdateStatus] = useState<
+    'idle' | 'checking' | 'available' | 'downloading' | 'up-to-date' | 'error'
+  >('idle');
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    check()
+      .then((update) => {
+        if (update) {
+          setUpdateVersion(update.version);
+          setUpdateStatus('available');
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const snapshot: RotationSnapshot = snapshots[activeScreenId] ?? {
     screen_id: activeScreenId,
@@ -1366,6 +1383,61 @@ export default function App() {
                 <Badge variant="secondary">MIT License</Badge>
                 <Badge variant="secondary">Rust + Tauri v2</Badge>
                 <Badge variant="secondary">WebView2</Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {updateStatus === 'available' && updateVersion ? (
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        setUpdateStatus('downloading');
+                        const update = await check();
+                        if (update) {
+                          await update.downloadAndInstall();
+                          await relaunch();
+                        }
+                      } catch {
+                        setUpdateStatus('error');
+                      }
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5 mr-1.5" />
+                    Update to v{updateVersion}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={updateStatus === 'checking' || updateStatus === 'downloading'}
+                    onClick={async () => {
+                      try {
+                        setUpdateStatus('checking');
+                        const update = await check();
+                        if (update) {
+                          setUpdateVersion(update.version);
+                          setUpdateStatus('available');
+                        } else {
+                          setUpdateStatus('up-to-date');
+                        }
+                      } catch {
+                        setUpdateStatus('error');
+                      }
+                    }}
+                  >
+                    <RotateCw className={`h-3.5 w-3.5 mr-1.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`} />
+                    {updateStatus === 'checking'
+                      ? 'Checking...'
+                      : updateStatus === 'downloading'
+                        ? 'Installing...'
+                        : 'Check for Updates'}
+                  </Button>
+                )}
+                {updateStatus === 'up-to-date' && (
+                  <span className="text-[11px] text-emerald-500">Up to date</span>
+                )}
+                {updateStatus === 'error' && (
+                  <span className="text-[11px] text-destructive">Update check failed</span>
+                )}
               </div>
               <div className="flex flex-col gap-1 pt-2 border-t">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
