@@ -1384,6 +1384,7 @@ export default function App() {
                 <Badge variant="secondary">Rust + Tauri v2</Badge>
                 <Badge variant="secondary">WebView2</Badge>
               </div>
+              {isTauri() && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {updateStatus === 'available' && updateVersion ? (
                   <Button
@@ -1419,8 +1420,13 @@ export default function App() {
                         } else {
                           setUpdateStatus('up-to-date');
                         }
-                      } catch {
-                        setUpdateStatus('error');
+                      } catch (err) {
+                        const msg = String(err).toLowerCase();
+                        if (msg.includes('404') || msg.includes('not found') || msg.includes('release json')) {
+                          setUpdateStatus('up-to-date');
+                        } else {
+                          setUpdateStatus('error');
+                        }
                       }
                     }}
                   >
@@ -1439,6 +1445,7 @@ export default function App() {
                   <span className="text-[11px] text-destructive">Update check failed</span>
                 )}
               </div>
+              )}
               <div className="flex flex-col gap-1 pt-2 border-t">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
                   {t('settings.aboutDeveloper')}
