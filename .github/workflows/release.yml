@@ -16,6 +16,8 @@ jobs:
         include:
           - platform: windows-latest
             args: ''
+          - platform: windows-latest
+            args: '--target i686-pc-windows-msvc'
           - platform: macos-latest
             args: '--target aarch64-apple-darwin'
           - platform: macos-latest
@@ -36,7 +38,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || (contains(matrix.args, 'i686-pc-windows-msvc') && 'i686-pc-windows-msvc' || '') }}
 
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
