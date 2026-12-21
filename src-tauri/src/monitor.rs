@@ -243,13 +243,6 @@ pub fn navigate_display(
                     u_json, p_json
                 );
                 let _ = wv_clone.eval(&login_script);
-                if let Ok(target_url) = url_owned.parse() {
-                    let wv_redir = wv_clone.clone();
-                    tauri::async_runtime::spawn(async move {
-                        tokio::time::sleep(std::time::Duration::from_millis(2800)).await;
-                        let _ = wv_redir.navigate(target_url);
-                    });
-                }
             }
             if !js.is_empty() {
                 let script = format!("try{{ {} }}catch(e){{ console.error(e); }}", js);
