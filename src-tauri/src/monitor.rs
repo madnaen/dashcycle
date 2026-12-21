@@ -253,11 +253,11 @@ pub fn identify_monitors(app: AppHandle) -> Result<(), String> {
         }
         let lx = (m.x + (m.width as i32 / 2) - 200) as f64;
         let ly = (m.y + (m.height as i32 / 2) - 100) as f64;
+        let num = idx + 1;
+        let label_text = m.label.replace('\'', "");
         let script = format!(
-            "window.addEventListener('DOMContentLoaded', function() {{ document.body.style.cssText = 'margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#090d0b;color:#10b981;font-family:sans-serif;border:4px solid #10b981;box-sizing:border-box;'; document.body.innerHTML = `<div style='text-align:center'><div style='font-size:44px;font-weight:800'>{}</div><div style='font-size:20px;color:#a1a1aa'>{}x{}</div></div>`; }});",
-            m.name.replace('`', ""),
-            m.width,
-            m.height
+            "document.body.style.cssText='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#090d0b;color:#10b981;font-family:system-ui,sans-serif;border:4px solid #10b981;box-sizing:border-box;';document.body.innerHTML='<div style=\"text-align:center\"><div style=\"font-size:64px;font-weight:800;line-height:1\">{}</div><div style=\"font-size:18px;font-weight:600;color:#e6f4ec;margin-top:6px\">{}</div><div style=\"font-size:13px;color:#8aa696;margin-top:2px\">{}x{}</div></div>';",
+            num, label_text, m.width, m.height
         );
         if let Ok(win) = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("about:blank".into()))
             .position(lx, ly)
@@ -265,10 +265,11 @@ pub fn identify_monitors(app: AppHandle) -> Result<(), String> {
             .decorations(false)
             .always_on_top(true)
             .skip_taskbar(true)
-            .initialization_script(&script)
             .build()
         {
             tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                let _ = win.eval(&script);
                 tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                 let _ = win.close();
             });
