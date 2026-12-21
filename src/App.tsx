@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { invoke, listen, isTauri } from './lib/tauri';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { useTranslation } from 'react-i18next';
@@ -132,6 +131,7 @@ export default function App() {
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isTauri()) return;
     check()
       .then((update) => {
         if (update) {
