@@ -521,7 +521,7 @@ export default function App() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as AppConfig;
-      if (parsed && parsed.settings && Array.isArray(parsed.playlist)) {
+      if (parsed && parsed.settings && (Array.isArray(parsed.screens) || Array.isArray(parsed.playlist))) {
         await persistConfig(parsed);
         await i18n.changeLanguage(parsed.settings.language);
         document.documentElement.classList.toggle('dark', parsed.settings.theme === 'dark');
