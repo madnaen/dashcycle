@@ -51,6 +51,8 @@ pub struct AppSettings {
     pub pin_code: String,
     #[serde(default)]
     pub developer_mode: bool,
+    #[serde(default)]
+    pub show_qr_on_tv: bool,
 }
 
 impl Default for AppSettings {
@@ -72,6 +74,7 @@ impl Default for AppSettings {
             pin_lock_enabled: false,
             pin_code: String::new(),
             developer_mode: false,
+            show_qr_on_tv: false,
         }
     }
 }

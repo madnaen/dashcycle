@@ -1114,6 +1114,24 @@ export default function App() {
                     </div>
                   </div>
                 )}
+                {config?.settings.remote_enabled && (
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="qr-on-tv" className="text-xs font-normal cursor-pointer">
+                      Show Remote QR on TV
+                    </Label>
+                    <Switch
+                      id="qr-on-tv"
+                      checked={config?.settings.show_qr_on_tv ?? false}
+                      onCheckedChange={async (enabled) => {
+                        if (!config) return;
+                        await persistConfig({
+                          ...config,
+                          settings: { ...config.settings, show_qr_on_tv: enabled },
+                        });
+                      }}
+                    />
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="pin-lock" className="text-xs font-normal cursor-pointer">
                     {t('settings.pinLock')}

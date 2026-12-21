@@ -222,33 +222,50 @@ pub fn navigate_display(
         let js = custom_js.trim().to_string();
         let user = login_username.trim().to_string();
         let pass = login_password.to_string();
-        if !css.is_empty() || !js.is_empty() || (!user.is_empty() && !pass.is_empty()) {
-            let wv_clone = wv.clone();
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-                if !css.is_empty() {
-                    let escaped = css.replace('\\', "\\\\").replace('`', "\\`");
-                    let script = format!(
-                        "var s=document.getElementById('dashcycle-css')||document.createElement('style');s.id='dashcycle-css';s.textContent=`{}`;document.head.appendChild(s);",
-                        escaped
+        let app_clone = app.clone();
+        let wv_clone = wv.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            if !css.is_empty() {
+                let escaped = css.replace('\\', "\\\\").replace('`', "\\`");
+                let script = format!(
+                    "var s=document.getElementById('dashcycle-css')||document.createElement('style');s.id='dashcycle-css';s.textContent=`{}`;document.head.appendChild(s);",
+                    escaped
+                );
+                let _ = wv_clone.eval(&script);
+            }
+            if !user.is_empty() && !pass.is_empty() {
+                let u_json = serde_json::to_string(&user).unwrap_or_default();
+                let p_json = serde_json::to_string(&pass).unwrap_or_default();
+                let login_script = format!(
+                    "(function(){{var p=document.querySelector('input[type=\"password\"]');if(!p)return;var inputs=Array.from(document.querySelectorAll('input:not([type=\"hidden\"]):not([type=\"password\"]):not([type=\"checkbox\"]):not([type=\"submit\"])'));var u=inputs.find(function(i){{return /email|user|login|name|id/i.test((i.name||'')+(i.id||'')+(i.placeholder||''))||i.type==='email'||i.type==='text';}});if(u){{u.value={};u.dispatchEvent(new Event('input',{{bubbles:true}}));u.dispatchEvent(new Event('change',{{bubbles:true}}));}}p.value={};p.dispatchEvent(new Event('input',{{bubbles:true}}));p.dispatchEvent(new Event('change',{{bubbles:true}}));var btn=document.querySelector('button[type=\"submit\"],input[type=\"submit\"]');if(btn)setTimeout(function(){{btn.click();}},250);}})();",
+                    u_json, p_json
+                );
+                let _ = wv_clone.eval(&login_script);
+            }
+            if !js.is_empty() {
+                let script = format!("try{{ {} }}catch(e){{ console.error(e); }}", js);
+                let _ = wv_clone.eval(&script);
+            }
+            if let Some(sched) = app_clone.try_state::<crate::scheduler::SharedScheduler>() {
+                let (show_qr, port) = {
+                    let g = sched.lock().await;
+                    (
+                        g.config.settings.remote_enabled && g.config.settings.show_qr_on_tv,
+                        g.config.settings.remote_port,
+                    )
+                };
+                if show_qr {
+                    let ip = crate::remote::get_local_ip().unwrap_or_else(|| "127.0.0.1".to_string());
+                    let remote_url = format!("http://{ip}:{port}");
+                    let qr_script = format!(
+                        "(function(){{var d=document.getElementById('dashcycle-qr')||document.createElement('div');d.id='dashcycle-qr';d.style.cssText='position:fixed;bottom:12px;right:12px;z-index:2147483647;background:rgba(9,13,11,0.88);border:1px solid #10b981;border-radius:10px;padding:6px;text-align:center;font-family:system-ui,sans-serif;color:#e6f4ec;box-shadow:0 4px 16px rgba(0,0,0,0.4)';d.innerHTML='<img src=\"https://api.qrserver.com/v1/create-qr-code/?size=72x72&data={}\" style=\"display:block;border-radius:4px;background:#fff;padding:2px\"/><div style=\"font-size:9px;margin-top:3px;color:#10b981\">Remote</div>';document.body.appendChild(d);}})();",
+                        remote_url
                     );
-                    let _ = wv_clone.eval(&script);
+                    let _ = wv_clone.eval(&qr_script);
                 }
-                if !user.is_empty() && !pass.is_empty() {
-                    let u_json = serde_json::to_string(&user).unwrap_or_default();
-                    let p_json = serde_json::to_string(&pass).unwrap_or_default();
-                    let login_script = format!(
-                        "(function(){{var p=document.querySelector('input[type=\"password\"]');if(!p)return;var inputs=Array.from(document.querySelectorAll('input:not([type=\"hidden\"]):not([type=\"password\"]):not([type=\"checkbox\"]):not([type=\"submit\"])'));var u=inputs.find(function(i){{return /email|user|login|name|id/i.test((i.name||'')+(i.id||'')+(i.placeholder||''))||i.type==='email'||i.type==='text';}});if(u){{u.value={};u.dispatchEvent(new Event('input',{{bubbles:true}}));u.dispatchEvent(new Event('change',{{bubbles:true}}));}}p.value={};p.dispatchEvent(new Event('input',{{bubbles:true}}));p.dispatchEvent(new Event('change',{{bubbles:true}}));var btn=document.querySelector('button[type=\"submit\"],input[type=\"submit\"]');if(btn)setTimeout(function(){{btn.click();}},250);}})();",
-                        u_json, p_json
-                    );
-                    let _ = wv_clone.eval(&login_script);
-                }
-                if !js.is_empty() {
-                    let script = format!("try{{ {} }}catch(e){{ console.error(e); }}", js);
-                    let _ = wv_clone.eval(&script);
-                }
-            });
-        }
+            }
+        });
     }
 }
 

@@ -20,6 +20,7 @@ export interface AppSettings {
   pin_lock_enabled?: boolean;
   pin_code?: string;
   developer_mode?: boolean;
+  show_qr_on_tv?: boolean;
 }
 
 export interface PlaylistItem {
