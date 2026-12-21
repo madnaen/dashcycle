@@ -163,8 +163,10 @@ pub fn navigate_display(app: &AppHandle, screen_id: &str, url: &str, zoom_percen
         if let Ok(parsed) = url.parse() {
             let _ = wv.navigate(parsed);
         }
-        let scale = (zoom_percent.clamp(50, 200) as f64) / 100.0;
-        let _ = wv.set_zoom(scale);
+        if zoom_percent != 100 {
+            let scale = (zoom_percent.clamp(50, 200) as f64) / 100.0;
+            let _ = wv.set_zoom(scale);
+        }
     }
 }
 
