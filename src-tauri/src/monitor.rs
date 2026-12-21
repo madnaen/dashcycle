@@ -214,21 +214,21 @@ pub fn identify_monitors(app: AppHandle) -> Result<(), String> {
         }
         let lx = (m.x + (m.width as i32 / 2) - 200) as f64;
         let ly = (m.y + (m.height as i32 / 2) - 100) as f64;
+        let script = format!(
+            "window.addEventListener('DOMContentLoaded', function() {{ document.body.style.cssText = 'margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#090d0b;color:#10b981;font-family:sans-serif;border:4px solid #10b981;box-sizing:border-box;'; document.body.innerHTML = `<div style='text-align:center'><div style='font-size:44px;font-weight:800'>{}</div><div style='font-size:20px;color:#a1a1aa'>{}x{}</div></div>`; }});",
+            m.name.replace('`', ""),
+            m.width,
+            m.height
+        );
         if let Ok(win) = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("about:blank".into()))
             .position(lx, ly)
             .inner_size(400.0, 200.0)
             .decorations(false)
             .always_on_top(true)
             .skip_taskbar(true)
+            .initialization_script(&script)
             .build()
         {
-            let script = format!(
-                "document.open();document.write(`<body style='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#090d0b;color:#10b981;font-family:sans-serif;border:4px solid #10b981;box-sizing:border-box;'><div style='text-align:center'><div style='font-size:44px;font-weight:800'>{}</div><div style='font-size:20px;color:#a1a1aa'>{}x{}</div></div></body>`);document.close();",
-                m.name.replace('`', ""),
-                m.width,
-                m.height
-            );
-            let _ = win.eval(&script);
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                 let _ = win.close();
