@@ -27,6 +27,7 @@ import {
   GripVertical,
   Lock,
   ChevronDown,
+  Menu,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Logo } from '@/components/Logo';
@@ -116,6 +117,7 @@ export default function App() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -542,6 +544,16 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            className="sm:hidden h-8 w-8"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label="Menu"
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
+          <div className="hidden sm:flex items-center gap-2">
           <Tabs
             value={view}
             onValueChange={(v) => {
@@ -580,8 +592,62 @@ export default function App() {
             <Tv className="h-3.5 w-3.5" />
             {snapshot.display_open ? t('app.closeTv') : t('app.openTv')}
           </Button>
+          </div>
         </div>
       </header>
+
+      {mobileMenuOpen && (
+        <div className="sm:hidden rounded-lg border bg-card p-2.5 flex flex-col gap-2 shrink-0">
+          <div className="flex gap-1.5">
+            <Button
+              variant={view === 'player' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="flex-1 text-xs gap-1.5"
+              onClick={() => {
+                setView('player');
+                setMobileMenuOpen(false);
+              }}
+            >
+              <ListMusic className="h-3.5 w-3.5" />
+              {t('app.player')}
+            </Button>
+            <Button
+              variant={view === 'manage' ? 'secondary' : 'ghost'}
+              size="sm"
+              className="flex-1 text-xs gap-1.5"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                if (
+                  config?.settings.pin_lock_enabled &&
+                  config.settings.pin_code &&
+                  !settingsUnlocked
+                ) {
+                  setPinInput('');
+                  setPinError(false);
+                  setPinPromptOpen(true);
+                  return;
+                }
+                setView('manage');
+              }}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {t('app.settings')}
+            </Button>
+          </div>
+          <Button
+            variant={snapshot.display_open ? 'destructive' : 'outline'}
+            size="sm"
+            onClick={() => {
+              handleToggleDisplay();
+              setMobileMenuOpen(false);
+            }}
+            className="w-full gap-1.5 text-xs"
+          >
+            <Tv className="h-3.5 w-3.5" />
+            {snapshot.display_open ? t('app.closeTv') : t('app.openTv')}
+          </Button>
+        </div>
+      )}
 
       {/* Main Content */}
       {view === 'player' ? (
