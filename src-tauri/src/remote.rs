@@ -107,8 +107,27 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                     let mut inner = state_c.lock().await;
                     match cmd {
                         "get_config" => serde_json::to_string(&inner.config).unwrap_or_default(),
+                        "get_rotation_states" => {
+                            let mut map = HashMap::new();
+                            for (sid_k, rt) in &inner.runtimes {
+                                let status = match rt.status {
+                                    PlaybackStatus::Playing => "playing",
+                                    _ => "paused",
+                                };
+                                map.insert(
+                                    sid_k.clone(),
+                                    serde_json::json!({
+                                        "screen_id": sid_k,
+                                        "status": status,
+                                        "current_index": rt.current_index,
+                                        "remaining_seconds": rt.remaining_seconds,
+                                    }),
+                                );
+                            }
+                            serde_json::to_string(&map).unwrap_or_else(|_| "{}".to_string())
+                        }
                         "save_config" => {
-                            if let Some(cfg_val) = args.get("config") {
+                            if let Some(cfg_val) = args.get("newConfig").or_else(|| args.get("config")) {
                                 if let Ok(new_cfg) = serde_json::from_value::<AppConfig>(cfg_val.clone()) {
                                     inner.config = new_cfg.clone();
                                     let _ = save_config_to_disk(&app_c, &new_cfg);
@@ -202,6 +221,10 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                         }
                         "identify_monitors" => {
                             let _ = crate::monitor::identify_monitors(app_c.clone());
+                            "null".to_string()
+                        }
+                        "close_display_window" => {
+                            let _ = crate::monitor::close_display_window(app_c.clone(), Some(sid));
                             "null".to_string()
                         }
                         _ => "null".to_string(),
