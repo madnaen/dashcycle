@@ -109,6 +109,8 @@ export default function App() {
   const [formZoom, setFormZoom] = useState('100');
   const [formCustomCss, setFormCustomCss] = useState('');
   const [formCustomJs, setFormCustomJs] = useState('');
+  const [formLoginUser, setFormLoginUser] = useState('');
+  const [formLoginPass, setFormLoginPass] = useState('');
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
   const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [localIp, setLocalIp] = useState<string | null>(null);
@@ -316,6 +318,8 @@ export default function App() {
     setFormZoom('100');
     setFormCustomCss('');
     setFormCustomJs('');
+    setFormLoginUser('');
+    setFormLoginPass('');
     setFormAutoRefresh(false);
     setUrlModalOpen(true);
   };
@@ -328,6 +332,8 @@ export default function App() {
     setFormZoom(String(item.zoom_percent ?? 100));
     setFormCustomCss(item.custom_css ?? '');
     setFormCustomJs(item.custom_js ?? '');
+    setFormLoginUser(item.login_username ?? '');
+    setFormLoginPass(item.login_password ?? '');
     setFormAutoRefresh(item.auto_refresh);
     setUrlModalOpen(true);
   };
@@ -360,6 +366,8 @@ export default function App() {
               zoom_percent,
               custom_css: formCustomCss.trim(),
               custom_js: formCustomJs.trim(),
+              login_username: formLoginUser.trim(),
+              login_password: formLoginPass,
               auto_refresh: formAutoRefresh,
             }
           : item,
@@ -373,6 +381,8 @@ export default function App() {
         zoom_percent,
         custom_css: formCustomCss.trim(),
         custom_js: formCustomJs.trim(),
+        login_username: formLoginUser.trim(),
+        login_password: formLoginPass,
         auto_refresh: formAutoRefresh,
         enabled: true,
         order: activeScreen.playlist.length,
@@ -1428,6 +1438,29 @@ export default function App() {
                   onChange={(e) => setFormZoom(e.target.value)}
                 />
               </div>
+            </div>
+            <div className="flex flex-col gap-1.5 pt-1 border-t">
+              <Label className="text-xs text-muted-foreground">
+                Auto-Login (optional)
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={formLoginUser}
+                  onChange={(e) => setFormLoginUser(e.target.value)}
+                  placeholder="Username / Email"
+                  className="h-8 text-xs"
+                />
+                <Input
+                  type="password"
+                  value={formLoginPass}
+                  onChange={(e) => setFormLoginPass(e.target.value)}
+                  placeholder="Password"
+                  className="h-8 text-xs"
+                />
+              </div>
+              <p className="text-[10px] text-muted-foreground leading-snug">
+                Hanya untuk form login standar tanpa CAPTCHA, 2FA, atau SSO. Jika ada CAPTCHA/SSO, gunakan tombol Login di daftar playlist.
+              </p>
             </div>
             <div className="flex items-center justify-between gap-2 pt-1">
               <Label htmlFor="auto-refresh" className="text-xs font-normal text-muted-foreground cursor-pointer">

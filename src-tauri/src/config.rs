@@ -91,6 +91,10 @@ pub struct PlaylistItem {
     pub custom_css: String,
     #[serde(default)]
     pub custom_js: String,
+    #[serde(default)]
+    pub login_username: String,
+    #[serde(default)]
+    pub login_password: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

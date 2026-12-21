@@ -206,6 +206,8 @@ pub fn navigate_display(
     zoom_percent: u16,
     custom_css: &str,
     custom_js: &str,
+    login_username: &str,
+    login_password: &str,
 ) {
     let label = screen_slot_label(screen_id, 0);
     if let Some(wv) = app.get_webview(&label) {
@@ -218,10 +220,12 @@ pub fn navigate_display(
         }
         let css = custom_css.trim().to_string();
         let js = custom_js.trim().to_string();
-        if !css.is_empty() || !js.is_empty() {
+        let user = login_username.trim().to_string();
+        let pass = login_password.to_string();
+        if !css.is_empty() || !js.is_empty() || (!user.is_empty() && !pass.is_empty()) {
             let wv_clone = wv.clone();
             tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(700)).await;
                 if !css.is_empty() {
                     let escaped = css.replace('\\', "\\\\").replace('`', "\\`");
                     let script = format!(
@@ -229,6 +233,15 @@ pub fn navigate_display(
                         escaped
                     );
                     let _ = wv_clone.eval(&script);
+                }
+                if !user.is_empty() && !pass.is_empty() {
+                    let u_json = serde_json::to_string(&user).unwrap_or_default();
+                    let p_json = serde_json::to_string(&pass).unwrap_or_default();
+                    let login_script = format!(
+                        "(function(){{var p=document.querySelector('input[type=\"password\"]');if(!p)return;var inputs=Array.from(document.querySelectorAll('input:not([type=\"hidden\"]):not([type=\"password\"]):not([type=\"checkbox\"]):not([type=\"submit\"])'));var u=inputs.find(function(i){{return /email|user|login|name|id/i.test((i.name||'')+(i.id||'')+(i.placeholder||''))||i.type==='email'||i.type==='text';}});if(u){{u.value={};u.dispatchEvent(new Event('input',{{bubbles:true}}));u.dispatchEvent(new Event('change',{{bubbles:true}}));}}p.value={};p.dispatchEvent(new Event('input',{{bubbles:true}}));p.dispatchEvent(new Event('change',{{bubbles:true}}));var btn=document.querySelector('button[type=\"submit\"],input[type=\"submit\"]');if(btn)setTimeout(function(){{btn.click();}},250);}})();",
+                        u_json, p_json
+                    );
+                    let _ = wv_clone.eval(&login_script);
                 }
                 if !js.is_empty() {
                     let script = format!("try{{ {} }}catch(e){{ console.error(e); }}", js);

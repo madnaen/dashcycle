@@ -33,6 +33,8 @@ export interface PlaylistItem {
   zoom_percent?: number;
   custom_css?: string;
   custom_js?: string;
+  login_username?: string;
+  login_password?: string;
 }
 
 export interface ScreenConfig {

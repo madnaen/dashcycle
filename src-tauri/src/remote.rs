@@ -251,6 +251,8 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                                         zoom_percent: 100,
                                         custom_css: String::new(),
                                         custom_js: String::new(),
+                                        login_username: String::new(),
+                                        login_password: String::new(),
                                     });
                                     let _ = crate::config::save_config_to_disk(&app_c, &inner.config);
                                 }
@@ -302,11 +304,13 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                                 let zoom = items[idx].zoom_percent;
                                 let css = items[idx].custom_css.clone();
                                 let js = items[idx].custom_js.clone();
+                                let lu = items[idx].login_username.clone();
+                                let lp = items[idx].login_password.clone();
                                 if let Some(rt) = inner.runtimes.get_mut(&sid) {
                                     rt.current_index = idx;
                                     rt.remaining_seconds = dur;
                                 }
-                                crate::monitor::navigate_display(&app_c, &sid, &url, zoom, &css, &js);
+                                crate::monitor::navigate_display(&app_c, &sid, &url, zoom, &css, &js, &lu, &lp);
                             }
                         }
                     }
