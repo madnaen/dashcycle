@@ -55,6 +55,19 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
         };
         for stream in listener.incoming().flatten() {
             let mut stream = stream;
+            let enabled = {
+                let s = state.clone();
+                tauri::async_runtime::block_on(async move { s.lock().await.config.settings.remote_enabled })
+            };
+            if !enabled {
+                write_response(
+                    &mut stream,
+                    "403 Forbidden",
+                    "text/plain; charset=utf-8",
+                    b"Web Remote is disabled in dashcycle Settings.",
+                );
+                continue;
+            }
             let mut buf = [0u8; 65536];
             let n = match stream.read(&mut buf) {
                 Ok(n) if n > 0 => n,

@@ -16,6 +16,7 @@ export interface AppSettings {
   active_hours_end?: string;
   watchdog_enabled?: boolean;
   remote_enabled?: boolean;
+  remote_compact?: boolean;
   remote_port?: number;
   pin_lock_enabled?: boolean;
   pin_code?: string;

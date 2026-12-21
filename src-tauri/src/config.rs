@@ -43,6 +43,8 @@ pub struct AppSettings {
     pub watchdog_enabled: bool,
     #[serde(default)]
     pub remote_enabled: bool,
+    #[serde(default)]
+    pub remote_compact: bool,
     #[serde(default = "default_remote_port")]
     pub remote_port: u16,
     #[serde(default)]
@@ -70,6 +72,7 @@ impl Default for AppSettings {
             active_hours_end: default_end_hour(),
             watchdog_enabled: false,
             remote_enabled: false,
+            remote_compact: false,
             remote_port: default_remote_port(),
             pin_lock_enabled: false,
             pin_code: String::new(),

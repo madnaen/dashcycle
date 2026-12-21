@@ -129,6 +129,7 @@ export default function App() {
     'idle' | 'checking' | 'available' | 'downloading' | 'up-to-date' | 'error'
   >('idle');
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+  const [forceFullWeb, setForceFullWeb] = useState(false);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -552,6 +553,79 @@ export default function App() {
     totalDuration > 0
       ? Math.min(100, Math.max(0, ((totalDuration - snapshot.remaining_seconds) / totalDuration) * 100))
       : 0;
+
+  if (!isTauri() && config?.settings.remote_compact && !forceFullWeb) {
+    const enabledItems = activeScreen?.playlist.filter((i) => i.enabled) ?? [];
+    return (
+      <div className="min-h-screen w-full bg-background text-foreground p-4 flex flex-col items-center">
+        <div className="w-full max-w-md flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Logo className="h-6 w-6" />
+              <span className="font-bold text-sm">dashcycle</span>
+              <Badge variant={snapshot.status === 'playing' ? 'default' : 'secondary'}>
+                {snapshot.status === 'playing' ? 'LIVE' : 'PAUSED'}
+              </Badge>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => setForceFullWeb(true)}>
+              Full UI
+            </Button>
+          </div>
+          <Card>
+            <CardContent className="p-4 flex flex-col gap-3">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Now Playing</div>
+                <div className="text-base font-bold truncate">{activeItem?.title || '—'}</div>
+                <div className="text-xs font-mono text-muted-foreground truncate">{activeItem?.url || '—'}</div>
+              </div>
+              <div className="text-3xl font-extrabold font-mono">
+                {String(Math.floor(snapshot.remaining_seconds / 60)).padStart(2, '0')}:
+                {String(snapshot.remaining_seconds % 60).padStart(2, '0')}
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <Button size="icon" variant="outline" onClick={() => invoke('prev_item', { screenId: activeScreenId })}>
+                  <SkipBack className="h-4 w-4" />
+                </Button>
+                {snapshot.status === 'playing' ? (
+                  <Button onClick={() => invoke('pause_rotation', { screenId: activeScreenId })}>
+                    <Pause className="h-4 w-4 mr-1.5" /> Pause
+                  </Button>
+                ) : (
+                  <Button onClick={() => invoke('play_rotation', { screenId: activeScreenId })}>
+                    <Play className="h-4 w-4 mr-1.5" /> Play
+                  </Button>
+                )}
+                <Button size="icon" variant="outline" onClick={() => invoke('next_item', { screenId: activeScreenId })}>
+                  <SkipForward className="h-4 w-4" />
+                </Button>
+                <Button size="icon" variant="outline" onClick={() => invoke('force_refresh', { screenId: activeScreenId })}>
+                  <RotateCw className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3 flex flex-col gap-1.5 max-h-[45vh] overflow-y-auto">
+              {enabledItems.map((it, idx) => (
+                <button
+                  key={it.id}
+                  onClick={() => invoke('jump_to_item', { screenId: activeScreenId, index: idx })}
+                  className={`text-left p-2 rounded-lg border text-xs transition ${
+                    it.id === activeItem?.id
+                      ? 'border-primary bg-primary/10 font-semibold'
+                      : 'border-transparent hover:bg-muted/50'
+                  }`}
+                >
+                  <div className="truncate">{it.title}</div>
+                  <div className="text-[10px] font-mono text-muted-foreground truncate">{it.url}</div>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-background text-foreground p-3 gap-2.5 select-none">
@@ -1201,6 +1275,27 @@ export default function App() {
                         await persistConfig({
                           ...config,
                           settings: { ...config.settings, show_qr_on_tv: enabled },
+                        });
+                      }}
+                    />
+                  </div>
+                )}
+                {config?.settings.remote_enabled && (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      <Label htmlFor="remote-compact" className="text-xs font-normal cursor-pointer">
+                        Compact Web Remote
+                      </Label>
+                      <InfoTip text="Tampilkan Web Remote dalam mode ringkas (hanya kontrol dasar & playlist)." />
+                    </div>
+                    <Switch
+                      id="remote-compact"
+                      checked={config?.settings.remote_compact ?? false}
+                      onCheckedChange={async (enabled) => {
+                        if (!config) return;
+                        await persistConfig({
+                          ...config,
+                          settings: { ...config.settings, remote_compact: enabled },
                         });
                       }}
                     />
