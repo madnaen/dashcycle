@@ -35,6 +35,12 @@ const REMOTE_HTML: &str = r#"<!doctype html>
   .item.active{border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08)}
   .item-t{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .item-u{font-size:11px;font-family:ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .btn-sm{height:28px;width:auto;padding:0 10px;font-size:12px;border-radius:8px}
+  .del{height:28px;width:28px;font-size:12px;border-radius:8px;color:#f87171;flex-shrink:0}
+  .form{display:none;flex-direction:column;gap:8px;margin-bottom:10px;padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--border)}
+  .form.open{display:flex}
+  input{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;outline:none}
 </style>
 </head>
 <body>
@@ -56,13 +62,23 @@ const REMOTE_HTML: &str = r#"<!doctype html>
       </div>
     </div>
     <div class="card">
-      <div class="lbl">Playlist</div>
+      <div class="row-hdr">
+        <div class="lbl" style="margin:0">Playlist</div>
+        <button class="btn-sm" onclick="toggleForm()">+ Add URL</button>
+      </div>
+      <form id="addForm" class="form" onsubmit="addItem(event)">
+        <input id="fTitle" placeholder="Title (optional)"/>
+        <input id="fUrl" placeholder="URL (e.g. grafana.internal)" required/>
+        <input id="fMin" type="number" min="1" value="30" placeholder="Minutes"/>
+        <button type="submit" class="play btn-sm" style="width:100%;height:34px">Save</button>
+      </form>
       <div id="list" class="list"></div>
     </div>
   </div>
   <script>
     let isPlaying = false;
     function fmt(s){const m=Math.floor(s/60),r=s%60;return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0');}
+    function toggleForm(){document.getElementById('addForm').classList.toggle('open');}
     async function sync(){
       try{
         const r = await fetch('/api/state');
@@ -78,13 +94,25 @@ const REMOTE_HTML: &str = r#"<!doctype html>
         document.getElementById('timer').textContent = fmt(d.remaining_seconds || 0);
         const list = document.getElementById('list');
         list.innerHTML = (d.playlist || []).map((it, i) =>
-          `<button class="item ${it.active?'active':''}" onclick="jump('${it.id}')"><div style="min-width:0;flex:1"><div class="item-t">${i+1}. ${it.title}</div><div class="item-u">${it.url}</div></div></button>`
+          `<div style="display:flex;align-items:center;gap:6px"><button class="item ${it.active?'active':''}" onclick="jump('${it.id}')"><div style="min-width:0;flex:1"><div class="item-t">${i+1}. ${it.title}</div><div class="item-u">${it.url}</div></div></button><button class="del" onclick="delItem('${it.id}')" title="Delete">✕</button></div>`
         ).join('');
       }catch(e){}
     }
     async function cmd(a){ await fetch('/api/'+a,{method:'POST'}); setTimeout(sync, 150); }
     async function togglePlay(){ await cmd(isPlaying ? 'pause' : 'play'); }
     async function jump(id){ await fetch('/api/jump?id='+encodeURIComponent(id),{method:'POST'}); setTimeout(sync, 150); }
+    async function delItem(id){ await fetch('/api/delete?id='+encodeURIComponent(id),{method:'POST'}); setTimeout(sync, 150); }
+    async function addItem(e){
+      e.preventDefault();
+      const title = document.getElementById('fTitle').value;
+      const url = document.getElementById('fUrl').value;
+      const minutes = parseInt(document.getElementById('fMin').value || '30', 10);
+      await fetch('/api/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,url,minutes})});
+      document.getElementById('fTitle').value='';
+      document.getElementById('fUrl').value='';
+      toggleForm();
+      setTimeout(sync, 150);
+    }
     sync();
     setInterval(sync, 2000);
   </script>
@@ -179,6 +207,7 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                     .split_whitespace()
                     .next()
                     .unwrap_or("");
+                let body_str = req.split("\r\n\r\n").nth(1).unwrap_or("").trim().to_string();
                 let app_c = app.clone();
                 let state_c = state.clone();
                 let path_s = path.to_string();
@@ -190,7 +219,49 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                         .first()
                         .map(|s| s.id.clone())
                         .unwrap_or_else(|| "screen-1".to_string());
-                    if path_s == "refresh" {
+                    if path_s == "add" {
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&body_str) {
+                            let raw_url = v.get("url").and_then(|x| x.as_str()).unwrap_or("").trim();
+                            if !raw_url.is_empty() {
+                                let norm_url = if raw_url.starts_with("http://") || raw_url.starts_with("https://") {
+                                    raw_url.to_string()
+                                } else {
+                                    format!("https://{raw_url}")
+                                };
+                                let raw_title = v.get("title").and_then(|x| x.as_str()).unwrap_or("").trim();
+                                let title = if raw_title.is_empty() {
+                                    tauri::Url::parse(&norm_url)
+                                        .ok()
+                                        .and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string()))
+                                        .unwrap_or_else(|| raw_url.to_string())
+                                } else {
+                                    raw_title.to_string()
+                                };
+                                let mins = v.get("minutes").and_then(|x| x.as_u64()).unwrap_or(30).max(1);
+                                if let Some(screen) = inner.config.screens.first_mut() {
+                                    let order = screen.playlist.len();
+                                    screen.playlist.push(crate::config::PlaylistItem {
+                                        id: format!("item-{}", chrono::Utc::now().timestamp_millis()),
+                                        title,
+                                        url: norm_url,
+                                        duration_seconds: mins * 60,
+                                        auto_refresh: false,
+                                        enabled: true,
+                                        order,
+                                        zoom_percent: 100,
+                                        custom_css: String::new(),
+                                        custom_js: String::new(),
+                                    });
+                                    let _ = crate::config::save_config_to_disk(&app_c, &inner.config);
+                                }
+                            }
+                        }
+                    } else if let Some(del_id) = path_s.strip_prefix("delete?id=") {
+                        if let Some(screen) = inner.config.screens.first_mut() {
+                            screen.playlist.retain(|i| i.id != del_id);
+                            let _ = crate::config::save_config_to_disk(&app_c, &inner.config);
+                        }
+                    } else if path_s == "refresh" {
                         crate::monitor::reload_display(&app_c, &sid);
                     } else if path_s == "pause" {
                         if let Some(rt) = inner.runtimes.get_mut(&sid) {
