@@ -49,7 +49,7 @@ fn write_response(stream: &mut std::net::TcpStream, status: &str, content_type: 
 
 pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
     std::thread::spawn(move || {
-        let listener = match TcpListener::bind("0.0.0.0:14210") {
+        let listener = match TcpListener::bind("0.0.0.0:4321") {
             Ok(l) => l,
             Err(_) => return,
         };
