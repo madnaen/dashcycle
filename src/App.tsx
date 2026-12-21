@@ -1474,7 +1474,7 @@ export default function App() {
                 {t('settings.aboutDesc')}
               </p>
               <div className="flex flex-wrap gap-1.5">
-                <Badge variant="secondary">v0.1.0</Badge>
+                <Badge variant="secondary">v0.6.3</Badge>
                 <Badge variant="secondary">MIT License</Badge>
                 <Badge variant="secondary">Rust + Tauri v2</Badge>
                 <Badge variant="secondary">WebView2</Badge>
