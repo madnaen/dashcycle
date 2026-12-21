@@ -69,6 +69,18 @@ function formatTimer(seconds: number): string {
 }
 
 export default function App() {
+  const identifyParams = new URLSearchParams(window.location.search);
+  const identifyNum = identifyParams.get('identify');
+  if (identifyNum) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#090d0b] text-[#e6f4ec] border-4 border-[#10b981] select-none">
+        <div className="text-6xl font-extrabold text-[#10b981] leading-none">{identifyNum}</div>
+        <div className="text-base font-semibold mt-2">{identifyParams.get('name')}</div>
+        <div className="text-xs text-[#8aa696] mt-0.5">{identifyParams.get('res')}</div>
+      </div>
+    );
+  }
+
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<'player' | 'manage'>('player');
   const [config, setConfig] = useState<AppConfig | null>(null);

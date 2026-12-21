@@ -248,31 +248,41 @@ pub fn open_login_window(app: AppHandle, url: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn identify_monitors(app: AppHandle) -> Result<(), String> {
-    let monitors = list_monitors(app.clone())?;
-    for (idx, m) in monitors.into_iter().enumerate() {
+    let raw_monitors = app
+        .available_monitors()
+        .map_err(|e| format!("Failed to list monitors: {e}"))?;
+    let friendly_labels = macos_display_labels();
+    for (idx, m) in raw_monitors.into_iter().enumerate() {
         let label = format!("identify-{idx}");
         if let Some(existing) = app.get_webview_window(&label) {
             let _ = existing.close();
         }
-        let lx = (m.x + (m.width as i32 / 2) - 200) as f64;
-        let ly = (m.y + (m.height as i32 / 2) - 100) as f64;
-        let num = idx + 1;
-        let label_text = m.label.replace('\'', "");
-        let script = format!(
-            "document.body.style.cssText='margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#090d0b;color:#10b981;font-family:system-ui,sans-serif;border:4px solid #10b981;box-sizing:border-box;';document.body.innerHTML='<div style=\"text-align:center\"><div style=\"font-size:64px;font-weight:800;line-height:1\">{}</div><div style=\"font-size:18px;font-weight:600;color:#e6f4ec;margin-top:6px\">{}</div><div style=\"font-size:13px;color:#8aa696;margin-top:2px\">{}x{}</div></div>';",
-            num, label_text, m.width, m.height
+        let scale = m.scale_factor();
+        let pos = m.position();
+        let size = m.size();
+        let lx = (pos.x as f64 / scale) + ((size.width as f64 / scale) / 2.0) - 180.0;
+        let ly = (pos.y as f64 / scale) + ((size.height as f64 / scale) / 2.0) - 90.0;
+        let display_name = friendly_labels
+            .get(idx)
+            .cloned()
+            .or_else(|| m.name().cloned())
+            .unwrap_or_else(|| format!("Display {}", idx + 1));
+        let url = format!(
+            "index.html?identify={}&name={}&res={}x{}",
+            idx + 1,
+            display_name.replace('&', " "),
+            size.width,
+            size.height
         );
-        if let Ok(win) = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("about:blank".into()))
+        if let Ok(win) = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(url.into()))
             .position(lx, ly)
-            .inner_size(400.0, 200.0)
+            .inner_size(360.0, 180.0)
             .decorations(false)
             .always_on_top(true)
             .skip_taskbar(true)
             .build()
         {
             tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(150)).await;
-                let _ = win.eval(&script);
                 tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                 let _ = win.close();
             });
