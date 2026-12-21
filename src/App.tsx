@@ -28,6 +28,7 @@ import {
   Lock,
   ChevronDown,
   Menu,
+  Info,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Logo } from '@/components/Logo';
@@ -67,6 +68,29 @@ function formatTimer(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function InfoTip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        onBlur={() => setOpen(false)}
+        title={text}
+        aria-label={text}
+        className="text-muted-foreground/70 hover:text-foreground transition-colors p-0.5"
+      >
+        <Info className="h-3.5 w-3.5" />
+      </button>
+      {open && (
+        <span className="absolute left-0 top-full mt-1 z-50 w-56 rounded-md border bg-popover px-2.5 py-1.5 text-[11px] text-popover-foreground shadow-md leading-snug">
+          {text}
+        </span>
+      )}
+    </span>
+  );
 }
 
 export default function App() {
@@ -976,9 +1000,12 @@ export default function App() {
 
               <div className="flex flex-col gap-2.5 pt-2 border-t">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="auto-start" className="text-xs font-normal cursor-pointer">
-                    {t('settings.autoStart')}
-                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="auto-start" className="text-xs font-normal cursor-pointer">
+                      {t('settings.autoStart')}
+                    </Label>
+                    <InfoTip text="Jalankan dashcycle otomatis saat Windows/macOS/Linux menyala." />
+                  </div>
                   <Switch
                     id="auto-start"
                     checked={config?.settings.auto_start ?? false}
@@ -993,9 +1020,12 @@ export default function App() {
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="auto-open" className="text-xs font-normal cursor-pointer">
-                    {t('settings.autoOpen')}
-                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="auto-open" className="text-xs font-normal cursor-pointer">
+                      {t('settings.autoOpen')}
+                    </Label>
+                    <InfoTip text="Langsung buka jendela TV dan mulai rotasi saat aplikasi dibuka." />
+                  </div>
                   <Switch
                     id="auto-open"
                     checked={config?.settings.auto_open_display ?? true}
@@ -1024,9 +1054,12 @@ export default function App() {
                 {advancedOpen && (
                   <div className="flex flex-col gap-2.5 pt-2">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="watchdog" className="text-xs font-normal cursor-pointer">
-                    {t('settings.watchdog')}
-                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="watchdog" className="text-xs font-normal cursor-pointer">
+                      {t('settings.watchdog')}
+                    </Label>
+                    <InfoTip text="Cek koneksi URL sebelum pindah; lewati otomatis jika web sedang down." />
+                  </div>
                   <Switch
                     id="watchdog"
                     checked={config?.settings.watchdog_enabled ?? false}
@@ -1040,9 +1073,12 @@ export default function App() {
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="active-hours" className="text-xs font-normal cursor-pointer">
-                    {t('settings.activeHours')}
-                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="active-hours" className="text-xs font-normal cursor-pointer">
+                      {t('settings.activeHours')}
+                    </Label>
+                    <InfoTip text="Otomatis pause dan tutup jendela TV di luar jam operasional." />
+                  </div>
                   <Switch
                     id="active-hours"
                     checked={config?.settings.active_hours_enabled ?? false}
@@ -1083,9 +1119,12 @@ export default function App() {
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="lan-remote" className="text-xs font-normal cursor-pointer">
-                    {t('settings.lanRemote')} (Port {config?.settings.remote_port ?? 4321})
-                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="lan-remote" className="text-xs font-normal cursor-pointer">
+                      {t('settings.lanRemote')} (Port {config?.settings.remote_port ?? 4321})
+                    </Label>
+                    <InfoTip text="Kontrol TV dari browser HP di jaringan Wi-Fi/LAN yang sama (perlu restart app)." />
+                  </div>
                   <Switch
                     id="lan-remote"
                     checked={config?.settings.remote_enabled ?? false}
@@ -1119,9 +1158,12 @@ export default function App() {
                 )}
                 {config?.settings.remote_enabled && (
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="qr-on-tv" className="text-xs font-normal cursor-pointer">
-                      Show Remote QR on TV
-                    </Label>
+                    <div className="flex items-center gap-1">
+                      <Label htmlFor="qr-on-tv" className="text-xs font-normal cursor-pointer">
+                        Show Remote QR on TV
+                      </Label>
+                      <InfoTip text="Tampilkan QR Code kecil di pojok kanan bawah layar TV untuk akses cepat dari HP." />
+                    </div>
                     <Switch
                       id="qr-on-tv"
                       checked={config?.settings.show_qr_on_tv ?? false}
@@ -1136,9 +1178,12 @@ export default function App() {
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="pin-lock" className="text-xs font-normal cursor-pointer">
-                    {t('settings.pinLock')}
-                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="pin-lock" className="text-xs font-normal cursor-pointer">
+                      {t('settings.pinLock')}
+                    </Label>
+                    <InfoTip text="Kunci tab Settings dengan PIN 4 digit agar tidak diubah sembarang orang." />
+                  </div>
                   <Switch
                     id="pin-lock"
                     checked={config?.settings.pin_lock_enabled ?? false}
@@ -1171,9 +1216,12 @@ export default function App() {
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="dev-mode" className="text-xs font-normal cursor-pointer">
-                    Developer Mode (Custom CSS &amp; JS)
-                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="dev-mode" className="text-xs font-normal cursor-pointer">
+                      Developer Mode (Custom CSS &amp; JS)
+                    </Label>
+                    <InfoTip text="Munculkan field Custom CSS & Userscript JS di form Add/Edit URL." />
+                  </div>
                   <Switch
                     id="dev-mode"
                     checked={config?.settings.developer_mode ?? false}
