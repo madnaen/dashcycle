@@ -106,6 +106,7 @@ export default function App() {
   const [formUrl, setFormUrl] = useState('');
   const [formMinutes, setFormMinutes] = useState('30');
   const [formZoom, setFormZoom] = useState('100');
+  const [formCustomCss, setFormCustomCss] = useState('');
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
   const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [localIp, setLocalIp] = useState<string | null>(null);
@@ -310,6 +311,7 @@ export default function App() {
     setFormUrl('');
     setFormMinutes('30');
     setFormZoom('100');
+    setFormCustomCss('');
     setFormAutoRefresh(false);
     setUrlModalOpen(true);
   };
@@ -320,6 +322,7 @@ export default function App() {
     setFormUrl(item.url);
     setFormMinutes(String(Math.max(1, Math.round(item.duration_seconds / 60))));
     setFormZoom(String(item.zoom_percent ?? 100));
+    setFormCustomCss(item.custom_css ?? '');
     setFormAutoRefresh(item.auto_refresh);
     setUrlModalOpen(true);
   };
@@ -350,6 +353,7 @@ export default function App() {
               url: normalizedUrl,
               duration_seconds,
               zoom_percent,
+              custom_css: formCustomCss.trim(),
               auto_refresh: formAutoRefresh,
             }
           : item,
@@ -361,6 +365,7 @@ export default function App() {
         url: normalizedUrl,
         duration_seconds,
         zoom_percent,
+        custom_css: formCustomCss.trim(),
         auto_refresh: formAutoRefresh,
         enabled: true,
         order: activeScreen.playlist.length,
@@ -1345,6 +1350,19 @@ export default function App() {
                 id="auto-refresh"
                 checked={formAutoRefresh}
                 onCheckedChange={setFormAutoRefresh}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="custom-css" className="text-xs text-muted-foreground">
+                Custom CSS (optional)
+              </Label>
+              <textarea
+                id="custom-css"
+                rows={2}
+                value={formCustomCss}
+                onChange={(e) => setFormCustomCss(e.target.value)}
+                placeholder=".sidebar, header { display: none !important; }"
+                className="w-full rounded-md border border-input bg-transparent px-3 py-1.5 font-mono text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
             </div>
             <DialogFooter>

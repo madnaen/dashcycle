@@ -84,6 +84,8 @@ pub struct PlaylistItem {
     pub order: usize,
     #[serde(default = "default_zoom")]
     pub zoom_percent: u16,
+    #[serde(default)]
+    pub custom_css: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

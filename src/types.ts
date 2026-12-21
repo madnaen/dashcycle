@@ -30,6 +30,7 @@ export interface PlaylistItem {
   enabled: boolean;
   order: number;
   zoom_percent?: number;
+  custom_css?: string;
 }
 
 export interface ScreenConfig {
