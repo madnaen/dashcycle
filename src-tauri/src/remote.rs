@@ -128,7 +128,21 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
 
                     let mut inner = state_c.lock().await;
                     match cmd {
-                        "get_config" => serde_json::to_string(&inner.config).unwrap_or_default(),
+                        "get_config" => {
+                            if inner.config.screens.is_empty() && !inner.config.playlist.is_empty() {
+                                let pl = inner.config.playlist.clone();
+                                let mon = inner.config.settings.target_monitor_name.clone();
+                                let lay = inner.config.settings.display_layout.clone();
+                                inner.config.screens.push(crate::config::ScreenConfig {
+                                    id: "screen-1".to_string(),
+                                    name: "TV 1".to_string(),
+                                    target_monitor_name: mon,
+                                    display_layout: lay,
+                                    playlist: pl,
+                                });
+                            }
+                            serde_json::to_string(&inner.config).unwrap_or_default()
+                        }
                         "get_rotation_states" => {
                             let mut map = HashMap::new();
                             for (sid_k, rt) in &inner.runtimes {
