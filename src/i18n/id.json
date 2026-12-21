@@ -55,7 +55,21 @@
     "export": "Ekspor",
     "import": "Impor",
     "displayLayout": "Tata Letak Layar",
+    "layoutSingle": "1 Halaman (Disarankan)",
+    "layoutSplit2": "Bagi 2 (Berdampingan)",
+    "layoutGrid4": "Grid 4 (2x2)",
+    "layoutWarning": "Menggunakan lebih banyak RAM & CPU (merender beberapa halaman sekaligus).",
     "theme": "Tema",
-    "language": "Bahasa"
+    "themeDark": "Karawang Sanggabuana (Gelap)",
+    "themeLight": "Karawang Pakisjaya (Terang)",
+    "language": "Bahasa",
+    "advanced": "Pengaturan Lanjutan",
+    "pinLock": "Kunci PIN (Mode Kios)",
+    "pinPlaceholder": "PIN 4 digit",
+    "scanFromPhone": "Scan dari HP",
+    "enterPin": "Masukkan PIN",
+    "incorrectPin": "PIN salah",
+    "unlock": "Buka",
+    "aboutTitle": "Tentang dashcycle"
   }
 }

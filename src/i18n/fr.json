@@ -55,7 +55,21 @@
     "export": "Exporter",
     "import": "Importer",
     "displayLayout": "Disposition d'écran",
+    "layoutSingle": "Page unique (Recommandé)",
+    "layoutSplit2": "Divisé 2 (Côte à côte)",
+    "layoutGrid4": "Grille 4 (2x2)",
+    "layoutWarning": "Utilise plus de RAM et CPU (affiche plusieurs pages à la fois).",
     "theme": "Thème",
-    "language": "Langue"
+    "themeDark": "Karawang Sanggabuana (Sombre)",
+    "themeLight": "Karawang Pakisjaya (Clair)",
+    "language": "Langue",
+    "advanced": "Paramètres avancés",
+    "pinLock": "Verrouillage PIN (Mode Kiosque)",
+    "pinPlaceholder": "PIN à 4 chiffres",
+    "scanFromPhone": "Scanner depuis le mobile",
+    "enterPin": "Entrer le PIN",
+    "incorrectPin": "PIN incorrect",
+    "unlock": "Déverrouiller",
+    "aboutTitle": "À propos de dashcycle"
   }
 }

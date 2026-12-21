@@ -915,7 +915,7 @@ export default function App() {
                   onClick={() => setAdvancedOpen((v) => !v)}
                   className="flex w-full items-center justify-between py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <span>Advanced Settings</span>
+                  <span>{t('settings.advanced')}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform ${advancedOpen ? 'rotate-180' : ''}`}
                   />
@@ -1006,7 +1006,7 @@ export default function App() {
                       />
                     </div>
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-[11px] font-medium">Scan from phone</p>
+                      <p className="text-[11px] font-medium">{t('settings.scanFromPhone')}</p>
                       <p className="font-mono text-[11px] text-primary break-all">
                         http://{localIp ?? '127.0.0.1'}:{config.settings.remote_port ?? 4321}
                       </p>
@@ -1015,7 +1015,7 @@ export default function App() {
                 )}
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="pin-lock" className="text-xs font-normal cursor-pointer">
-                    PIN Lock (Kiosk Mode)
+                    {t('settings.pinLock')}
                   </Label>
                   <Switch
                     id="pin-lock"
@@ -1035,7 +1035,7 @@ export default function App() {
                       type="password"
                       inputMode="numeric"
                       maxLength={4}
-                      placeholder="4-digit PIN"
+                      placeholder={t('settings.pinPlaceholder')}
                       className="h-7 text-xs font-mono w-32"
                       value={config.settings.pin_code ?? ''}
                       onChange={async (e) => {
@@ -1092,9 +1092,9 @@ export default function App() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="single">Single Page (Recommended)</SelectItem>
-                    <SelectItem value="split2">Split 2 (Side-by-Side)</SelectItem>
-                    <SelectItem value="grid4">Grid 4 (2x2)</SelectItem>
+                    <SelectItem value="single">{t('settings.layoutSingle')}</SelectItem>
+                    <SelectItem value="split2">{t('settings.layoutSplit2')}</SelectItem>
+                    <SelectItem value="grid4">{t('settings.layoutGrid4')}</SelectItem>
                   </SelectContent>
                 </Select>
                 {(activeScreen?.display_layout === 'split2' ||
@@ -1106,7 +1106,7 @@ export default function App() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label>Theme</Label>
+                <Label>{t('settings.theme')}</Label>
                 <Select
                   value={config?.settings.theme ?? 'dark'}
                   onValueChange={(v) => handleThemeChange(v as Theme)}
@@ -1115,14 +1115,14 @@ export default function App() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="dark">Karawang Sanggabuana (Dark)</SelectItem>
-                    <SelectItem value="light">Karawang Pakisjaya (Light)</SelectItem>
+                    <SelectItem value="dark">{t('settings.themeDark')}</SelectItem>
+                    <SelectItem value="light">{t('settings.themeLight')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label>Language</Label>
+                <Label>{t('settings.language')}</Label>
                 <Select
                   value={config?.settings.language ?? 'id'}
                   onValueChange={(v) => handleLanguageChange(v as Language)}
@@ -1131,12 +1131,12 @@ export default function App() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="id">Bahasa Indonesia (ID)</SelectItem>
-                    <SelectItem value="en">English (EN)</SelectItem>
-                    <SelectItem value="zh">中文 (ZH)</SelectItem>
-                    <SelectItem value="es">Español (ES)</SelectItem>
-                    <SelectItem value="ja">日本語 (JA)</SelectItem>
-                    <SelectItem value="fr">Français (FR)</SelectItem>
+                    <SelectItem value="id">🇮🇩 Bahasa Indonesia (ID)</SelectItem>
+                    <SelectItem value="en">🇺🇸 English (EN)</SelectItem>
+                    <SelectItem value="zh">🇨🇳 中文 (ZH)</SelectItem>
+                    <SelectItem value="es">🇪🇸 Español (ES)</SelectItem>
+                    <SelectItem value="ja">🇯🇵 日本語 (JA)</SelectItem>
+                    <SelectItem value="fr">🇫🇷 Français (FR)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1385,7 +1385,7 @@ export default function App() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Lock className="h-4 w-4" />
-              Enter PIN
+              {t('settings.enterPin')}
             </DialogTitle>
           </DialogHeader>
           <form
@@ -1410,18 +1410,18 @@ export default function App() {
                 setPinError(false);
                 setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
               }}
-              placeholder="4-digit PIN"
+              placeholder={t('settings.pinPlaceholder')}
               className="font-mono text-center tracking-widest"
               autoFocus
             />
             {pinError && (
-              <p className="text-xs text-destructive">Incorrect PIN</p>
+              <p className="text-xs text-destructive">{t('settings.incorrectPin')}</p>
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPinPromptOpen(false)}>
                 {t('app.cancel')}
               </Button>
-              <Button type="submit">Unlock</Button>
+              <Button type="submit">{t('settings.unlock')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

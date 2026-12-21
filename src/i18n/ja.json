@@ -55,7 +55,21 @@
     "export": "エクスポート",
     "import": "インポート",
     "displayLayout": "画面レイアウト",
+    "layoutSingle": "単一ページ（推奨）",
+    "layoutSplit2": "2分割（左右）",
+    "layoutGrid4": "4分割 (2x2)",
+    "layoutWarning": "RAMとCPUを多く使用します（複数ページを同時描画）。",
     "theme": "テーマ",
-    "language": "言語"
+    "themeDark": "Karawang Sanggabuana（ダーク）",
+    "themeLight": "Karawang Pakisjaya（ライト）",
+    "language": "言語",
+    "advanced": "詳細設定",
+    "pinLock": "PINロック（キオスクモード）",
+    "pinPlaceholder": "4桁のPIN",
+    "scanFromPhone": "スマホでスキャン",
+    "enterPin": "PINを入力",
+    "incorrectPin": "PINが正しくありません",
+    "unlock": "解除",
+    "aboutTitle": "dashcycleについて"
   }
 }
