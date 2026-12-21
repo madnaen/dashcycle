@@ -152,6 +152,7 @@ fn is_url_reachable(url: &str) -> bool {
 pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
     tauri::async_runtime::spawn(async move {
         let mut ticker = interval(Duration::from_secs(1));
+        let mut was_outside_hours = false;
         loop {
             ticker.tick().await;
             let mut inner = state.lock().await;
@@ -163,22 +164,28 @@ pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
                     &inner.config.settings.active_hours_end,
                 );
                 if !active {
-                    let mut paused_any = false;
-                    for (sid, rt) in inner.runtimes.iter_mut() {
-                        if rt.status == PlaybackStatus::Playing {
-                            rt.status = PlaybackStatus::Paused;
-                            paused_any = true;
-                            if let Some(win) = app.get_window(&screen_window_label(sid)) {
-                                let _ = win.close();
+                    if !was_outside_hours {
+                        was_outside_hours = true;
+                        let mut paused_any = false;
+                        for (sid, rt) in inner.runtimes.iter_mut() {
+                            if rt.status == PlaybackStatus::Playing {
+                                rt.status = PlaybackStatus::Paused;
+                                paused_any = true;
+                                if let Some(win) = app.get_window(&screen_window_label(sid)) {
+                                    let _ = win.close();
+                                }
                             }
                         }
+                        if paused_any {
+                            sync_keep_awake(&mut inner);
+                            emit_all(&app, &inner);
+                        }
                     }
-                    if paused_any {
-                        sync_keep_awake(&mut inner);
-                        emit_all(&app, &inner);
-                    }
-                    continue;
+                } else {
+                    was_outside_hours = false;
                 }
+            } else {
+                was_outside_hours = false;
             }
 
             let watchdog = inner.config.settings.watchdog_enabled;
