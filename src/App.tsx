@@ -72,6 +72,14 @@ function formatTimer(seconds: number): string {
 
 function InfoTip({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [open]);
+
   return (
     <span className="relative inline-flex items-center">
       <button
@@ -80,7 +88,11 @@ function InfoTip({ text }: { text: string }) {
         onBlur={() => setOpen(false)}
         title={text}
         aria-label={text}
-        className="text-muted-foreground/70 hover:text-foreground transition-colors p-0.5"
+        className={`rounded-full p-0.5 transition-colors ${
+          open
+            ? 'text-primary bg-primary/15'
+            : 'text-muted-foreground/70 hover:text-foreground'
+        }`}
       >
         <Info className="h-3.5 w-3.5" />
       </button>
