@@ -205,6 +205,7 @@ pub fn navigate_display(
     url: &str,
     zoom_percent: u16,
     custom_css: &str,
+    custom_js: &str,
 ) {
     let label = screen_slot_label(screen_id, 0);
     if let Some(wv) = app.get_webview(&label) {
@@ -216,16 +217,23 @@ pub fn navigate_display(
             let _ = wv.set_zoom(scale);
         }
         let css = custom_css.trim().to_string();
-        if !css.is_empty() {
+        let js = custom_js.trim().to_string();
+        if !css.is_empty() || !js.is_empty() {
             let wv_clone = wv.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(600)).await;
-                let escaped = css.replace('\\', "\\\\").replace('`', "\\`");
-                let script = format!(
-                    "var s=document.getElementById('dashcycle-css')||document.createElement('style');s.id='dashcycle-css';s.textContent=`{}`;document.head.appendChild(s);",
-                    escaped
-                );
-                let _ = wv_clone.eval(&script);
+                if !css.is_empty() {
+                    let escaped = css.replace('\\', "\\\\").replace('`', "\\`");
+                    let script = format!(
+                        "var s=document.getElementById('dashcycle-css')||document.createElement('style');s.id='dashcycle-css';s.textContent=`{}`;document.head.appendChild(s);",
+                        escaped
+                    );
+                    let _ = wv_clone.eval(&script);
+                }
+                if !js.is_empty() {
+                    let script = format!("try{{ {} }}catch(e){{ console.error(e); }}", js);
+                    let _ = wv_clone.eval(&script);
+                }
             });
         }
     }

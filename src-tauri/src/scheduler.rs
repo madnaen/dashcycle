@@ -223,9 +223,10 @@ pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
                         let next_dur = items[next_idx].duration_seconds.max(5);
                         let next_zoom = items[next_idx].zoom_percent;
                         let next_css = items[next_idx].custom_css.clone();
+                        let next_js = items[next_idx].custom_js.clone();
                         rt.current_index = next_idx;
                         rt.remaining_seconds = next_dur;
-                        navigate_display(&app, &screen.id, &next_url, next_zoom, &next_css);
+                        navigate_display(&app, &screen.id, &next_url, next_zoom, &next_css, &next_js);
                     }
                 }
             }
@@ -265,7 +266,7 @@ pub async fn play_rotation(
             items
                 .get(idx)
                 .or_else(|| items.first())
-                .map(|item| (item.url.clone(), item.duration_seconds.max(5), item.zoom_percent, item.custom_css.clone()))
+                .map(|item| (item.url.clone(), item.duration_seconds.max(5), item.zoom_percent, item.custom_css.clone(), item.custom_js.clone()))
         });
 
     let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
@@ -274,11 +275,11 @@ pub async fn play_rotation(
         remaining_seconds: 1800,
     });
     rt.status = PlaybackStatus::Playing;
-    if let Some((url, dur, zoom, css)) = target {
+    if let Some((url, dur, zoom, css, js)) = target {
         if rt.remaining_seconds == 0 {
             rt.remaining_seconds = dur;
         }
-        navigate_display(&app, &sid, &url, zoom, &css);
+        navigate_display(&app, &sid, &url, zoom, &css, &js);
     }
     sync_keep_awake(&mut inner);
     let snaps = build_all_snapshots(&app, &inner);
@@ -324,9 +325,10 @@ pub async fn next_item(
             items[next_idx].duration_seconds.max(5),
             items[next_idx].zoom_percent,
             items[next_idx].custom_css.clone(),
+            items[next_idx].custom_js.clone(),
         ))
     });
-    if let Some((next_idx, url, dur, zoom, css)) = next_target {
+    if let Some((next_idx, url, dur, zoom, css, js)) = next_target {
         let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
             status: PlaybackStatus::Paused,
             current_index: 0,
@@ -334,7 +336,7 @@ pub async fn next_item(
         });
         rt.current_index = next_idx;
         rt.remaining_seconds = dur;
-        navigate_display(&app, &sid, &url, zoom, &css);
+        navigate_display(&app, &sid, &url, zoom, &css, &js);
     }
     let snaps = build_all_snapshots(&app, &inner);
     emit_all(&app, &inner);
@@ -362,9 +364,10 @@ pub async fn prev_item(
             items[prev_idx].duration_seconds.max(5),
             items[prev_idx].zoom_percent,
             items[prev_idx].custom_css.clone(),
+            items[prev_idx].custom_js.clone(),
         ))
     });
-    if let Some((prev_idx, url, dur, zoom, css)) = prev_target {
+    if let Some((prev_idx, url, dur, zoom, css, js)) = prev_target {
         let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
             status: PlaybackStatus::Paused,
             current_index: 0,
@@ -372,7 +375,7 @@ pub async fn prev_item(
         });
         rt.current_index = prev_idx;
         rt.remaining_seconds = dur;
-        navigate_display(&app, &sid, &url, zoom, &css);
+        navigate_display(&app, &sid, &url, zoom, &css, &js);
     }
     let snaps = build_all_snapshots(&app, &inner);
     emit_all(&app, &inner);
@@ -394,9 +397,9 @@ pub async fn jump_to_item(
             .iter()
             .enumerate()
             .find(|(_, i)| i.id == item_id)
-            .map(|(idx, item)| (idx, item.url.clone(), item.duration_seconds.max(5), item.zoom_percent, item.custom_css.clone()))
+            .map(|(idx, item)| (idx, item.url.clone(), item.duration_seconds.max(5), item.zoom_percent, item.custom_css.clone(), item.custom_js.clone()))
     });
-    if let Some((idx, url, dur, zoom, css)) = target {
+    if let Some((idx, url, dur, zoom, css, js)) = target {
         let rt = inner.runtimes.entry(sid.clone()).or_insert(ScreenRuntime {
             status: PlaybackStatus::Paused,
             current_index: idx,
@@ -404,7 +407,7 @@ pub async fn jump_to_item(
         });
         rt.current_index = idx;
         rt.remaining_seconds = dur;
-        navigate_display(&app, &sid, &url, zoom, &css);
+        navigate_display(&app, &sid, &url, zoom, &css, &js);
     }
     let snaps = build_all_snapshots(&app, &inner);
     emit_all(&app, &inner);

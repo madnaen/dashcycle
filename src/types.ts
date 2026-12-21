@@ -19,6 +19,7 @@ export interface AppSettings {
   remote_port?: number;
   pin_lock_enabled?: boolean;
   pin_code?: string;
+  developer_mode?: boolean;
 }
 
 export interface PlaylistItem {
@@ -31,6 +32,7 @@ export interface PlaylistItem {
   order: number;
   zoom_percent?: number;
   custom_css?: string;
+  custom_js?: string;
 }
 
 export interface ScreenConfig {

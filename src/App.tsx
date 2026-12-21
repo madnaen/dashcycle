@@ -107,6 +107,7 @@ export default function App() {
   const [formMinutes, setFormMinutes] = useState('30');
   const [formZoom, setFormZoom] = useState('100');
   const [formCustomCss, setFormCustomCss] = useState('');
+  const [formCustomJs, setFormCustomJs] = useState('');
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
   const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [localIp, setLocalIp] = useState<string | null>(null);
@@ -312,6 +313,7 @@ export default function App() {
     setFormMinutes('30');
     setFormZoom('100');
     setFormCustomCss('');
+    setFormCustomJs('');
     setFormAutoRefresh(false);
     setUrlModalOpen(true);
   };
@@ -323,6 +325,7 @@ export default function App() {
     setFormMinutes(String(Math.max(1, Math.round(item.duration_seconds / 60))));
     setFormZoom(String(item.zoom_percent ?? 100));
     setFormCustomCss(item.custom_css ?? '');
+    setFormCustomJs(item.custom_js ?? '');
     setFormAutoRefresh(item.auto_refresh);
     setUrlModalOpen(true);
   };
@@ -354,6 +357,7 @@ export default function App() {
               duration_seconds,
               zoom_percent,
               custom_css: formCustomCss.trim(),
+              custom_js: formCustomJs.trim(),
               auto_refresh: formAutoRefresh,
             }
           : item,
@@ -366,6 +370,7 @@ export default function App() {
         duration_seconds,
         zoom_percent,
         custom_css: formCustomCss.trim(),
+        custom_js: formCustomJs.trim(),
         auto_refresh: formAutoRefresh,
         enabled: true,
         order: activeScreen.playlist.length,
@@ -1046,6 +1051,22 @@ export default function App() {
                     }}
                   />
                 </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="dev-mode" className="text-xs font-normal cursor-pointer">
+                    Developer Mode (Custom CSS &amp; JS)
+                  </Label>
+                  <Switch
+                    id="dev-mode"
+                    checked={config?.settings.developer_mode ?? false}
+                    onCheckedChange={async (enabled) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, developer_mode: enabled },
+                      });
+                    }}
+                  />
+                </div>
                 {config?.settings.pin_lock_enabled && (
                   <div className="flex items-center gap-2 pl-2">
                     <Input
@@ -1352,19 +1373,36 @@ export default function App() {
                 onCheckedChange={setFormAutoRefresh}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="custom-css" className="text-xs text-muted-foreground">
-                Custom CSS (optional)
-              </Label>
-              <textarea
-                id="custom-css"
-                rows={2}
-                value={formCustomCss}
-                onChange={(e) => setFormCustomCss(e.target.value)}
-                placeholder=".sidebar, header { display: none !important; }"
-                className="w-full rounded-md border border-input bg-transparent px-3 py-1.5 font-mono text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-            </div>
+            {config?.settings.developer_mode && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="custom-css" className="text-xs text-muted-foreground">
+                    Custom CSS (optional)
+                  </Label>
+                  <textarea
+                    id="custom-css"
+                    rows={2}
+                    value={formCustomCss}
+                    onChange={(e) => setFormCustomCss(e.target.value)}
+                    placeholder=".sidebar, header { display: none !important; }"
+                    className="w-full rounded-md border border-input bg-transparent px-3 py-1.5 font-mono text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="custom-js" className="text-xs text-muted-foreground">
+                    Custom JS / Userscript (optional)
+                  </Label>
+                  <textarea
+                    id="custom-js"
+                    rows={2}
+                    value={formCustomJs}
+                    onChange={(e) => setFormCustomJs(e.target.value)}
+                    placeholder="document.querySelector('.banner')?.remove();"
+                    className="w-full rounded-md border border-input bg-transparent px-3 py-1.5 font-mono text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                </div>
+              </>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setUrlModalOpen(false)}>
                 Cancel

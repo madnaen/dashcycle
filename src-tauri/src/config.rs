@@ -49,6 +49,8 @@ pub struct AppSettings {
     pub pin_lock_enabled: bool,
     #[serde(default)]
     pub pin_code: String,
+    #[serde(default)]
+    pub developer_mode: bool,
 }
 
 impl Default for AppSettings {
@@ -69,6 +71,7 @@ impl Default for AppSettings {
             remote_port: default_remote_port(),
             pin_lock_enabled: false,
             pin_code: String::new(),
+            developer_mode: false,
         }
     }
 }
@@ -86,6 +89,8 @@ pub struct PlaylistItem {
     pub zoom_percent: u16,
     #[serde(default)]
     pub custom_css: String,
+    #[serde(default)]
+    pub custom_js: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
