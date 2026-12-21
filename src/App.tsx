@@ -1108,6 +1108,9 @@ export default function App() {
                       <p className="font-mono text-[11px] text-primary break-all">
                         http://{localIp ?? '127.0.0.1'}:{config.settings.remote_port ?? 4321}
                       </p>
+                      <p className="text-[10px] text-muted-foreground leading-snug pt-0.5">
+                        Tip: Set static IP di router jika QR ini mau di-print/tempel.
+                      </p>
                     </div>
                   </div>
                 )}
