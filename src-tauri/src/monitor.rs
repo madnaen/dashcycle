@@ -15,11 +15,43 @@ pub fn screen_slot_label(screen_id: &str, slot: usize) -> String {
 #[derive(Debug, Clone, Serialize)]
 pub struct MonitorInfo {
     pub name: String,
+    pub label: String,
     pub width: u32,
     pub height: u32,
     pub x: i32,
     pub y: i32,
     pub is_primary: bool,
+}
+
+#[cfg(target_os = "macos")]
+fn macos_display_labels() -> Vec<String> {
+    let Ok(out) = std::process::Command::new("system_profiler")
+        .args(["SPDisplaysDataType", "-json"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    let Ok(json) = serde_json::from_slice::<serde_json::Value>(&out.stdout) else {
+        return Vec::new();
+    };
+    let mut labels = Vec::new();
+    if let Some(gpus) = json.get("SPDisplaysDataType").and_then(|v| v.as_array()) {
+        for gpu in gpus {
+            if let Some(ndrvs) = gpu.get("spdisplays_ndrvs").and_then(|v| v.as_array()) {
+                for d in ndrvs {
+                    if let Some(n) = d.get("_name").and_then(|v| v.as_str()) {
+                        labels.push(n.to_string());
+                    }
+                }
+            }
+        }
+    }
+    labels
+}
+
+#[cfg(not(target_os = "macos"))]
+fn macos_display_labels() -> Vec<String> {
+    Vec::new()
 }
 
 #[tauri::command]
@@ -33,6 +65,8 @@ pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
         .flatten()
         .and_then(|m| m.name().cloned());
 
+    let friendly_labels = macos_display_labels();
+
     let result = monitors
         .into_iter()
         .enumerate()
@@ -41,11 +75,16 @@ pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
                 .name()
                 .cloned()
                 .unwrap_or_else(|| format!("DISPLAY{}", idx + 1));
+            let label = friendly_labels
+                .get(idx)
+                .cloned()
+                .unwrap_or_else(|| name.clone());
             let size = m.size();
             let pos = m.position();
             let is_primary = primary_name.as_deref() == Some(name.as_str());
             MonitorInfo {
                 name,
+                label,
                 width: size.width,
                 height: size.height,
                 x: pos.x,

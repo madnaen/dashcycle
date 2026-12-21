@@ -866,7 +866,7 @@ export default function App() {
                   <SelectContent>
                     {monitors.map((m) => (
                       <SelectItem key={m.name} value={m.name}>
-                        {m.name} ({m.width}x{m.height})
+                        {m.label ?? m.name} ({m.width}x{m.height})
                       </SelectItem>
                     ))}
                   </SelectContent>

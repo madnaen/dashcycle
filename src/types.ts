@@ -49,6 +49,7 @@ export interface AppConfig {
 
 export interface MonitorInfo {
   name: string;
+  label?: string;
   width: number;
   height: number;
   x: number;
