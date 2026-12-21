@@ -2,44 +2,91 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use tauri::AppHandle;
 
-use crate::scheduler::{SharedScheduler};
+use crate::scheduler::{PlaybackStatus, SharedScheduler};
 
 const REMOTE_HTML: &str = r#"<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
 <title>dashcycle Remote</title>
 <style>
-  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#09110d;color:#e6f4ec;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:16px;box-sizing:border-box}
-  .card{width:100%;max-width:340px;background:#101c16;border:1px solid #1e3328;border-radius:16px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
-  h1{margin:0 0 4px;font-size:18px;font-weight:600}
-  p{margin:0 0 18px;font-size:12px;color:#8aa696}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  button{background:#16281f;color:#e6f4ec;border:1px solid #264234;border-radius:12px;padding:14px;font-size:14px;font-weight:500;cursor:pointer}
-  button.primary{background:#10b981;color:#052e1e;border-color:#10b981;font-weight:600;grid-column:span 2}
-  button:active{transform:scale(.97)}
-  #msg{margin-top:12px;font-size:12px;color:#10b981;text-align:center;min-height:16px}
+  :root{--bg:#090d0b;--card:#101714;--border:#1d2b24;--text:#e6f4ec;--muted:#8aa696;--primary:#10b981;--primary-fg:#052e1e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:16px;display:flex;justify-content:center}
+  .wrap{width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
+  .hdr{display:flex;align-items:center;justify-content:space-between;padding:4px 2px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+  .dot{width:26px;height:26px;border-radius:8px;background:var(--primary);color:var(--primary-fg);display:grid;place-items:center;font-weight:800;font-size:14px}
+  .badge{font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--muted)}
+  .badge.live{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.4);color:var(--primary)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .np{background:linear-gradient(160deg,rgba(16,185,129,.14),var(--card) 60%)}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+  .title{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .url{font-size:12px;font-family:ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .timer{font-size:34px;font-weight:800;font-family:ui-monospace,monospace;margin-top:16px;letter-spacing:.04em}
+  .controls{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px}
+  button{border:1px solid var(--border);background:#15201b;color:var(--text);border-radius:999px;height:44px;width:44px;display:grid;place-items:center;cursor:pointer;font-size:14px;font-weight:600;transition:transform .1s}
+  button.play{width:auto;padding:0 24px;background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
+  button:active{transform:scale(.95)}
+  .list{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow-y:auto}
+  .item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid transparent;background:rgba(255,255,255,.02);cursor:pointer;text-align:left;width:100%;height:auto}
+  .item.active{border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08)}
+  .item-t{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item-u{font-size:11px;font-family:ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
-  <div class="card">
-    <h1>dashcycle Remote</h1>
-    <p>LAN Control</p>
-    <div class="grid">
-      <button class="primary" onclick="cmd('play')">Play</button>
-      <button onclick="cmd('pause')">Pause</button>
-      <button onclick="cmd('refresh')">Refresh</button>
-      <button onclick="cmd('prev')">Prev</button>
-      <button onclick="cmd('next')">Next</button>
+  <div class="wrap">
+    <div class="hdr">
+      <div class="brand"><div class="dot">D</div>dashcycle</div>
+      <span id="badge" class="badge">PAUSED</span>
     </div>
-    <div id="msg"></div>
+    <div class="card np">
+      <div class="lbl">Now Playing</div>
+      <div id="title" class="title">—</div>
+      <div id="url" class="url">—</div>
+      <div id="timer" class="timer">00:00</div>
+      <div class="controls">
+        <button onclick="cmd('prev')" title="Prev">⏮</button>
+        <button id="playBtn" class="play" onclick="togglePlay()">Play</button>
+        <button onclick="cmd('next')" title="Next">⏭</button>
+        <button onclick="cmd('refresh')" title="Refresh">↻</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="lbl">Playlist</div>
+      <div id="list" class="list"></div>
+    </div>
   </div>
   <script>
-    async function cmd(action){
-      const r = await fetch('/api/' + action, {method:'POST'});
-      document.getElementById('msg').textContent = r.ok ? ('Sent: ' + action) : 'Error';
+    let isPlaying = false;
+    function fmt(s){const m=Math.floor(s/60),r=s%60;return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0');}
+    async function sync(){
+      try{
+        const r = await fetch('/api/state');
+        if(!r.ok) return;
+        const d = await r.json();
+        isPlaying = d.status === 'playing';
+        const b = document.getElementById('badge');
+        b.textContent = isPlaying ? 'LIVE' : 'PAUSED';
+        b.className = 'badge' + (isPlaying ? ' live' : '');
+        document.getElementById('playBtn').textContent = isPlaying ? 'Pause' : 'Play';
+        document.getElementById('title').textContent = d.current_title || '—';
+        document.getElementById('url').textContent = d.current_url || '—';
+        document.getElementById('timer').textContent = fmt(d.remaining_seconds || 0);
+        const list = document.getElementById('list');
+        list.innerHTML = (d.playlist || []).map((it, i) =>
+          `<button class="item ${it.active?'active':''}" onclick="jump('${it.id}')"><div style="min-width:0;flex:1"><div class="item-t">${i+1}. ${it.title}</div><div class="item-u">${it.url}</div></div></button>`
+        ).join('');
+      }catch(e){}
     }
+    async function cmd(a){ await fetch('/api/'+a,{method:'POST'}); setTimeout(sync, 150); }
+    async function togglePlay(){ await cmd(isPlaying ? 'pause' : 'play'); }
+    async function jump(id){ await fetch('/api/jump?id='+encodeURIComponent(id),{method:'POST'}); setTimeout(sync, 150); }
+    sync();
+    setInterval(sync, 2000);
   </script>
 </body>
 </html>"#;
@@ -82,15 +129,59 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                     REMOTE_HTML
                 );
                 let _ = stream.write_all(resp.as_bytes());
+            } else if first_line.starts_with("GET /api/state") {
+                let state_c = state.clone();
+                let json = tauri::async_runtime::block_on(async move {
+                    let inner = state_c.lock().await;
+                    let screen = inner.config.screens.first();
+                    let sid = screen.map(|s| s.id.as_str()).unwrap_or("screen-1");
+                    let rt = inner.runtimes.get(sid);
+                    let status = match rt.map(|r| &r.status) {
+                        Some(PlaybackStatus::Playing) => "playing",
+                        _ => "paused",
+                    };
+                    let remaining = rt.map(|r| r.remaining_seconds).unwrap_or(0);
+                    let cur_idx = rt.map(|r| r.current_index).unwrap_or(0);
+                    let items: Vec<_> = screen
+                        .map(|s| s.playlist.iter().filter(|i| i.enabled).collect())
+                        .unwrap_or_default();
+                    let active_item = items.get(cur_idx).or_else(|| items.first());
+                    let playlist_json: Vec<serde_json::Value> = items
+                        .iter()
+                        .enumerate()
+                        .map(|(i, it)| {
+                            serde_json::json!({
+                                "id": it.id,
+                                "title": it.title,
+                                "url": it.url,
+                                "active": i == cur_idx
+                            })
+                        })
+                        .collect();
+                    serde_json::json!({
+                        "status": status,
+                        "remaining_seconds": remaining,
+                        "current_title": active_item.map(|i| i.title.as_str()).unwrap_or(""),
+                        "current_url": active_item.map(|i| i.url.as_str()).unwrap_or(""),
+                        "playlist": playlist_json
+                    })
+                    .to_string()
+                });
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                    json.len(),
+                    json
+                );
+                let _ = stream.write_all(resp.as_bytes());
             } else if first_line.starts_with("POST /api/") {
-                let action = first_line
+                let path = first_line
                     .trim_start_matches("POST /api/")
                     .split_whitespace()
                     .next()
                     .unwrap_or("");
                 let app_c = app.clone();
                 let state_c = state.clone();
-                let action_s = action.to_string();
+                let path_s = path.to_string();
                 tauri::async_runtime::spawn(async move {
                     let mut inner = state_c.lock().await;
                     let sid = inner
@@ -99,26 +190,55 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                         .first()
                         .map(|s| s.id.clone())
                         .unwrap_or_else(|| "screen-1".to_string());
-                    match action_s.as_str() {
-                        "refresh" => crate::monitor::reload_display(&app_c, &sid),
-                        "pause" => {
-                            if let Some(rt) = inner.runtimes.get_mut(&sid) {
-                                rt.status = crate::scheduler::PlaybackStatus::Paused;
-                            }
+                    if path_s == "refresh" {
+                        crate::monitor::reload_display(&app_c, &sid);
+                    } else if path_s == "pause" {
+                        if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                            rt.status = PlaybackStatus::Paused;
                         }
-                        "play" => {
-                            if let Some(rt) = inner.runtimes.get_mut(&sid) {
-                                rt.status = crate::scheduler::PlaybackStatus::Playing;
-                            }
+                    } else if path_s == "play" {
+                        if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                            rt.status = PlaybackStatus::Playing;
                         }
-                        "next" => {
+                    } else if path_s == "next" {
+                        if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                            rt.remaining_seconds = 1;
+                        }
+                    } else if path_s == "prev" {
+                        let len = inner
+                            .config
+                            .screens
+                            .first()
+                            .map(|s| s.playlist.iter().filter(|i| i.enabled).count())
+                            .unwrap_or(0);
+                        if len > 0 {
                             if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                                rt.current_index = if rt.current_index == 0 {
+                                    len - 1
+                                } else {
+                                    rt.current_index - 1
+                                };
                                 rt.remaining_seconds = 1;
                             }
                         }
-                        _ => {}
+                    } else if let Some(id) = path_s.strip_prefix("jump?id=") {
+                        if let Some(screen) = inner.config.screens.first() {
+                            let items: Vec<_> =
+                                screen.playlist.iter().filter(|i| i.enabled).collect();
+                            if let Some(idx) = items.iter().position(|i| i.id == id) {
+                                let url = items[idx].url.clone();
+                                let dur = items[idx].duration_seconds.max(5);
+                                let zoom = items[idx].zoom_percent;
+                                let css = items[idx].custom_css.clone();
+                                let js = items[idx].custom_js.clone();
+                                if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                                    rt.current_index = idx;
+                                    rt.remaining_seconds = dur;
+                                }
+                                crate::monitor::navigate_display(&app_c, &sid, &url, zoom, &css, &js);
+                            }
+                        }
                     }
-                    let _ = &mut inner;
                 });
                 let resp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
                 let _ = stream.write_all(resp.as_bytes());
