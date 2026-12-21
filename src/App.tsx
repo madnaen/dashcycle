@@ -111,6 +111,7 @@ export default function App() {
   const [formCustomJs, setFormCustomJs] = useState('');
   const [formLoginUser, setFormLoginUser] = useState('');
   const [formLoginPass, setFormLoginPass] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
   const [formAutoRefresh, setFormAutoRefresh] = useState(false);
   const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [localIp, setLocalIp] = useState<string | null>(null);
@@ -320,6 +321,7 @@ export default function App() {
     setFormCustomJs('');
     setFormLoginUser('');
     setFormLoginPass('');
+    setShowLoginPass(false);
     setFormAutoRefresh(false);
     setUrlModalOpen(true);
   };
@@ -334,6 +336,7 @@ export default function App() {
     setFormCustomJs(item.custom_js ?? '');
     setFormLoginUser(item.login_username ?? '');
     setFormLoginPass(item.login_password ?? '');
+    setShowLoginPass(false);
     setFormAutoRefresh(item.auto_refresh);
     setUrlModalOpen(true);
   };
@@ -1471,13 +1474,27 @@ export default function App() {
                   placeholder="Username / Email"
                   className="h-8 text-xs"
                 />
-                <Input
-                  type="password"
-                  value={formLoginPass}
-                  onChange={(e) => setFormLoginPass(e.target.value)}
-                  placeholder="Password"
-                  className="h-8 text-xs"
-                />
+                <div className="relative">
+                  <Input
+                    type={showLoginPass ? 'text' : 'password'}
+                    value={formLoginPass}
+                    onChange={(e) => setFormLoginPass(e.target.value)}
+                    placeholder="Password"
+                    className="h-8 text-xs pr-8"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPass((v) => !v)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label={showLoginPass ? 'Hide password' : 'Show password'}
+                  >
+                    {showLoginPass ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
               <p className="text-[10px] text-muted-foreground leading-snug">
                 Hanya untuk form login standar tanpa CAPTCHA, 2FA, atau SSO. Jika ada CAPTCHA/SSO, gunakan tombol Login di daftar playlist.
