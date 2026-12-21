@@ -258,9 +258,20 @@ pub fn navigate_display(
                 if show_qr {
                     let ip = crate::remote::get_local_ip().unwrap_or_else(|| "127.0.0.1".to_string());
                     let remote_url = format!("http://{ip}:{port}");
+                    let svg_html = qrcode::QrCode::new(remote_url.as_bytes())
+                        .map(|code| {
+                            code.render::<qrcode::render::svg::Color>()
+                                .min_dimensions(72, 72)
+                                .max_dimensions(72, 72)
+                                .dark_color(qrcode::render::svg::Color("#090d0b"))
+                                .light_color(qrcode::render::svg::Color("#ffffff"))
+                                .build()
+                        })
+                        .unwrap_or_default();
+                    let svg_json = serde_json::to_string(&svg_html).unwrap_or_default();
                     let qr_script = format!(
-                        "(function(){{var d=document.getElementById('dashcycle-qr')||document.createElement('div');d.id='dashcycle-qr';d.style.cssText='position:fixed;bottom:12px;right:12px;z-index:2147483647;background:rgba(9,13,11,0.88);border:1px solid #10b981;border-radius:10px;padding:6px;text-align:center;font-family:system-ui,sans-serif;color:#e6f4ec;box-shadow:0 4px 16px rgba(0,0,0,0.4)';d.innerHTML='<img src=\"https://api.qrserver.com/v1/create-qr-code/?size=72x72&data={}\" style=\"display:block;border-radius:4px;background:#fff;padding:2px\"/><div style=\"font-size:9px;margin-top:3px;color:#10b981\">Remote</div>';document.body.appendChild(d);}})();",
-                        remote_url
+                        "(function(){{var tries=0;var iv=setInterval(function(){{tries++;if(!document.body){{if(tries>=10)clearInterval(iv);return;}}clearInterval(iv);var d=document.getElementById('dashcycle-qr')||document.createElement('div');d.id='dashcycle-qr';d.style.cssText='position:fixed;bottom:12px;right:12px;z-index:2147483647;background:rgba(9,13,11,0.88);border:1px solid #10b981;border-radius:10px;padding:6px;text-align:center;font-family:system-ui,sans-serif;color:#e6f4ec;box-shadow:0 4px 16px rgba(0,0,0,0.4)';d.innerHTML='<div style=\"border-radius:4px;overflow:hidden;line-height:0\">'+{}+'</div><div style=\"font-size:9px;margin-top:3px;color:#10b981\">Remote</div>';document.body.appendChild(d);}},500);}})();",
+                        svg_json
                     );
                     let _ = wv_clone.eval(&qr_script);
                 }
