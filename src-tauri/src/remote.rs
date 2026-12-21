@@ -77,13 +77,22 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                             PlaybackStatus::Playing => "playing",
                             _ => "paused",
                         };
+                        let cur_item_id = inner
+                            .config
+                            .screens
+                            .iter()
+                            .find(|s| &s.id == sid)
+                            .and_then(|s| s.playlist.iter().filter(|i| i.enabled).nth(rt.current_index))
+                            .map(|i| i.id.clone());
                         map.insert(
                             sid.clone(),
                             serde_json::json!({
                                 "screen_id": sid,
                                 "status": status,
                                 "current_index": rt.current_index,
+                                "current_item_id": cur_item_id,
                                 "remaining_seconds": rt.remaining_seconds,
+                                "display_open": true,
                             }),
                         );
                     }
@@ -114,13 +123,22 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                                     PlaybackStatus::Playing => "playing",
                                     _ => "paused",
                                 };
+                                let cur_item_id = inner
+                                    .config
+                                    .screens
+                                    .iter()
+                                    .find(|s| &s.id == sid_k)
+                                    .and_then(|s| s.playlist.iter().filter(|i| i.enabled).nth(rt.current_index))
+                                    .map(|i| i.id.clone());
                                 map.insert(
                                     sid_k.clone(),
                                     serde_json::json!({
                                         "screen_id": sid_k,
                                         "status": status,
                                         "current_index": rt.current_index,
+                                        "current_item_id": cur_item_id,
                                         "remaining_seconds": rt.remaining_seconds,
+                                        "display_open": true,
                                     }),
                                 );
                             }
