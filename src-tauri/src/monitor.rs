@@ -275,6 +275,11 @@ pub fn navigate_display(
                         svg_json
                     );
                     let _ = wv_clone.eval(&qr_script);
+                    let wv_qr2 = wv_clone.clone();
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(3000)).await;
+                        let _ = wv_qr2.eval(&qr_script);
+                    });
                 }
             }
         });
