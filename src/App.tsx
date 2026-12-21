@@ -1151,22 +1151,6 @@ export default function App() {
                     }}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="dev-mode" className="text-xs font-normal cursor-pointer">
-                    Developer Mode (Custom CSS &amp; JS)
-                  </Label>
-                  <Switch
-                    id="dev-mode"
-                    checked={config?.settings.developer_mode ?? false}
-                    onCheckedChange={async (enabled) => {
-                      if (!config) return;
-                      await persistConfig({
-                        ...config,
-                        settings: { ...config.settings, developer_mode: enabled },
-                      });
-                    }}
-                  />
-                </div>
                 {config?.settings.pin_lock_enabled && (
                   <div className="flex items-center gap-2 pl-2">
                     <Input
@@ -1186,6 +1170,22 @@ export default function App() {
                     />
                   </div>
                 )}
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="dev-mode" className="text-xs font-normal cursor-pointer">
+                    Developer Mode (Custom CSS &amp; JS)
+                  </Label>
+                  <Switch
+                    id="dev-mode"
+                    checked={config?.settings.developer_mode ?? false}
+                    onCheckedChange={async (enabled) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, developer_mode: enabled },
+                      });
+                    }}
+                  />
+                </div>
                   </div>
                 )}
               </div>
