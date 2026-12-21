@@ -116,9 +116,28 @@ pub fn open_display_window(
         .ok_or_else(|| "No monitors available".to_string())?;
 
     let layout_mode = layout.as_deref().unwrap_or("single");
-    let scale = 1.0; // Logical coordinates relative to the parent window
-    let win_w = target.width as f64;
-    let win_h = target.height as f64;
+
+    // Close existing display window (and its child webviews) to rebuild clean layout
+    if let Some(existing) = app.get_window(&win_label) {
+        let _ = existing.close();
+    }
+
+    let parent_win = WindowBuilder::new(&app, &win_label)
+        .title(format!("dashcycle - {sid}"))
+        .position(target.x as f64, target.y as f64)
+        .inner_size(target.width as f64, target.height as f64)
+        .decorations(false)
+        .fullscreen(true)
+        .skip_taskbar(true)
+        .build()
+        .map_err(|e| format!("Failed to create display window: {e}"))?;
+
+    let scale = parent_win.scale_factor().unwrap_or(1.0);
+    let phys = parent_win
+        .inner_size()
+        .unwrap_or(tauri::PhysicalSize::new(target.width, target.height));
+    let win_w = phys.width as f64 / scale;
+    let win_h = phys.height as f64 / scale;
 
     let slots: Vec<(f64, f64, f64, f64)> = match layout_mode {
         "split2" => {
@@ -137,22 +156,6 @@ pub fn open_display_window(
         }
         _ => vec![(0.0, 0.0, win_w, win_h)],
     };
-    let _ = scale;
-
-    // Close existing display window (and its child webviews) to rebuild clean layout
-    if let Some(existing) = app.get_window(&win_label) {
-        let _ = existing.close();
-    }
-
-    let parent_win = WindowBuilder::new(&app, &win_label)
-        .title(format!("dashcycle - {sid}"))
-        .position(target.x as f64, target.y as f64)
-        .inner_size(win_w, win_h)
-        .decorations(false)
-        .fullscreen(true)
-        .skip_taskbar(true)
-        .build()
-        .map_err(|e| format!("Failed to create display window: {e}"))?;
 
     let url_list = urls.unwrap_or_default();
     let fallback_url = initial_url
