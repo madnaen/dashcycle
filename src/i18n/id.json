@@ -70,6 +70,9 @@
     "enterPin": "Masukkan PIN",
     "incorrectPin": "PIN salah",
     "unlock": "Buka",
-    "aboutTitle": "Tentang dashcycle"
+    "aboutTitle": "Tentang dashcycle",
+    "aboutSubtitle": "Rotator Kios & Dashboard Rust + Tauri v2",
+    "aboutDesc": "Dibuat untuk mini PC yang terhubung ke TV/wallboard sekunder, memisahkan kontroler media ramah sentuh dari jendela tampilan layar penuh.",
+    "aboutDeveloper": "PENGEMBANG"
   }
 }

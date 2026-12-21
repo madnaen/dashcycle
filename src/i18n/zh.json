@@ -70,6 +70,9 @@
     "enterPin": "输入 PIN 码",
     "incorrectPin": "PIN 码错误",
     "unlock": "解锁",
-    "aboutTitle": "关于 dashcycle"
+    "aboutTitle": "关于 dashcycle",
+    "aboutSubtitle": "Rust + Tauri v2 信息亭与仪表盘轮播器",
+    "aboutDesc": "专为连接副屏电视/监控墙的迷你主机打造，将触控友好的媒体控制器与全屏显示窗口分离。",
+    "aboutDeveloper": "开发者"
   }
 }

@@ -70,6 +70,9 @@
     "enterPin": "Entrer le PIN",
     "incorrectPin": "PIN incorrect",
     "unlock": "Déverrouiller",
-    "aboutTitle": "À propos de dashcycle"
+    "aboutTitle": "À propos de dashcycle",
+    "aboutSubtitle": "Rotateur Kiosque & Tableau de bord Rust + Tauri v2",
+    "aboutDesc": "Conçu pour les mini-PC connectés à un téléviseur ou écran secondaire, séparant le contrôleur tactile de la fenêtre plein écran.",
+    "aboutDeveloper": "DÉVELOPPEUR"
   }
 }

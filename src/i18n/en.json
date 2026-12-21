@@ -70,6 +70,9 @@
     "enterPin": "Enter PIN",
     "incorrectPin": "Incorrect PIN",
     "unlock": "Unlock",
-    "aboutTitle": "About dashcycle"
+    "aboutTitle": "About dashcycle",
+    "aboutSubtitle": "Rust + Tauri v2 Kiosk & Dashboard Rotator",
+    "aboutDesc": "Built for mini PCs connected to a secondary TV/wallboard, separating the touch-friendly media controller from the fullscreen display window.",
+    "aboutDeveloper": "DEVELOPER"
   }
 }

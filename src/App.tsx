@@ -1154,15 +1154,14 @@ export default function App() {
                 <div>
                   <CardTitle className="text-base">dashcycle</CardTitle>
                   <p className="text-xs text-muted-foreground">
-                    Rust + Tauri v2 Kiosk &amp; Dashboard Rotator
+                    {t('settings.aboutSubtitle')}
                   </p>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 text-xs text-muted-foreground">
               <p>
-                Built for mini PCs connected to a secondary TV/wallboard, separating the
-                touch-friendly media controller from the fullscreen display window.
+                {t('settings.aboutDesc')}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 <Badge variant="secondary">v0.1.0</Badge>
@@ -1172,7 +1171,7 @@ export default function App() {
               </div>
               <div className="flex flex-col gap-1 pt-2 border-t">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
-                  Developer
+                  {t('settings.aboutDeveloper')}
                 </span>
                 <a
                   href="https://github.com/madnaen"

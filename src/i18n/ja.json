@@ -70,6 +70,9 @@
     "enterPin": "PINを入力",
     "incorrectPin": "PINが正しくありません",
     "unlock": "解除",
-    "aboutTitle": "dashcycleについて"
+    "aboutTitle": "dashcycleについて",
+    "aboutSubtitle": "Rust + Tauri v2 キオスク＆ダッシュボードローテーター",
+    "aboutDesc": "サブTV・ウォールボードに接続されたミニPC向けに設計され、タッチ操作しやすいコントローラーとフルスクリーン表示ウィンドウを分離しています。",
+    "aboutDeveloper": "開発者"
   }
 }
