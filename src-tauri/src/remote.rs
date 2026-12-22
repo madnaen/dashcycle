@@ -176,6 +176,13 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                                 if let Ok(new_cfg) = serde_json::from_value::<AppConfig>(cfg_val.clone()) {
                                     inner.config = new_cfg.clone();
                                     let _ = save_config_to_disk(&app_c, &new_cfg);
+                                    crate::monitor::apply_qr_to_all_displays(
+                                        &app_c,
+                                        new_cfg.settings.remote_enabled && new_cfg.settings.show_qr_on_tv,
+                                        new_cfg.settings.remote_port,
+                                        &new_cfg.settings.qr_position,
+                                        new_cfg.settings.qr_scale,
+                                    );
                                     let _ = app_c.emit("config-updated", &new_cfg);
                                 }
                             }

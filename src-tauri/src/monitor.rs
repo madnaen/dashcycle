@@ -300,6 +300,49 @@ pub fn navigate_display(
     }
 }
 
+pub fn apply_qr_to_all_displays(
+    app: &AppHandle,
+    show_qr: bool,
+    port: u16,
+    qr_pos: &str,
+    qr_scale: u16,
+) {
+    let script = if !show_qr {
+        "var el=document.getElementById('dashcycle-qr');if(el)el.remove();".to_string()
+    } else {
+        let ip = crate::remote::get_local_ip().unwrap_or_else(|| "127.0.0.1".to_string());
+        let remote_url = format!("http://{ip}:{port}");
+        let svg_html = qrcode::QrCode::new(remote_url.as_bytes())
+            .map(|code| {
+                code.render::<qrcode::render::svg::Color>()
+                    .min_dimensions(84, 84)
+                    .dark_color(qrcode::render::svg::Color("#090d0b"))
+                    .light_color(qrcode::render::svg::Color("#ffffff"))
+                    .build()
+            })
+            .unwrap_or_default();
+        let svg_json = serde_json::to_string(&svg_html).unwrap_or_else(|_| "\"\"".to_string());
+        let pos_css = match qr_pos {
+            "top-left" => "top:12px;left:12px;transform-origin:top left",
+            "top-right" => "top:12px;right:12px;transform-origin:top right",
+            "bottom-left" => "bottom:12px;left:12px;transform-origin:bottom left",
+            _ => "bottom:12px;right:12px;transform-origin:bottom right",
+        };
+        let scale_val = (qr_scale.clamp(50, 200) as f64) / 100.0;
+        format!(
+            "(function(){{var old=document.getElementById('dashcycle-qr');if(old)old.remove();if(!document.body)return;var d=document.createElement('div');d.id='dashcycle-qr';d.style.cssText='position:fixed;{pos};transform:scale({sc});z-index:2147483647;background:rgba(9,13,11,0.88);border:1px solid #10b981;border-radius:10px;padding:6px;text-align:center;font-family:system-ui,sans-serif;color:#e6f4ec;box-shadow:0 4px 16px rgba(0,0,0,0.4)';d.innerHTML='<div style=\"border-radius:4px;overflow:hidden;line-height:0\">'+{svg}+'</div><div style=\"font-size:9px;margin-top:3px;color:#10b981\">Remote</div>';document.body.appendChild(d);}})();",
+            pos = pos_css,
+            sc = scale_val,
+            svg = svg_json
+        )
+    };
+    for (label, wv) in app.webviews() {
+        if label.starts_with("display-") {
+            let _ = wv.eval(&script);
+        }
+    }
+}
+
 pub fn reload_display(app: &AppHandle, screen_id: &str) {
     for idx in 0..4 {
         let label = screen_slot_label(screen_id, idx);

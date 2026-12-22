@@ -33,6 +33,13 @@ async fn save_config(
     new_config: AppConfig,
 ) -> Result<(), String> {
     save_config_to_disk(&app, &new_config)?;
+    monitor::apply_qr_to_all_displays(
+        &app,
+        new_config.settings.remote_enabled && new_config.settings.show_qr_on_tv,
+        new_config.settings.remote_port,
+        &new_config.settings.qr_position,
+        new_config.settings.qr_scale,
+    );
     let mut inner = state.lock().await;
     inner.config = new_config;
     Ok(())
