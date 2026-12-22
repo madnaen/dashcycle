@@ -212,12 +212,14 @@ pub fn navigate_display(
     let label = screen_slot_label(screen_id, 0);
     if let Some(wv) = app.get_webview(&label) {
         if let Ok(parsed) = url.parse() {
-            let _ = wv.navigate(parsed);
+            if wv.navigate(parsed).is_err() {
+                if let Ok(u_json) = serde_json::to_string(url) {
+                    let _ = wv.eval(&format!("window.location.replace({});", u_json));
+                }
+            }
         }
-        if zoom_percent != 100 {
-            let scale = (zoom_percent.clamp(50, 200) as f64) / 100.0;
-            let _ = wv.set_zoom(scale);
-        }
+        let scale = (zoom_percent.clamp(50, 200) as f64) / 100.0;
+        let _ = wv.set_zoom(scale);
         let css = custom_css.trim().to_string();
         let js = custom_js.trim().to_string();
         let user = login_username.trim().to_string();
