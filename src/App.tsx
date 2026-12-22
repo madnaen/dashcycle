@@ -1060,6 +1060,22 @@ export default function App() {
                     >
                       <LogIn className="h-3.5 w-3.5" />
                     </Button>
+                    <Switch
+                      checked={item.enabled}
+                      onCheckedChange={async (enabled) => {
+                        if (!config || !activeScreen) return;
+                        const nextPlaylist = activeScreen.playlist.map((p) =>
+                          p.id === item.id ? { ...p, enabled } : p
+                        );
+                        await persistConfig({
+                          ...config,
+                          screens: config.screens.map((s) =>
+                            s.id === activeScreen.id ? { ...s, playlist: nextPlaylist } : s
+                          ),
+                        });
+                      }}
+                      aria-label={item.enabled ? 'Disable' : 'Enable'}
+                    />
                     <Button
                       variant="ghost"
                       size="icon"
