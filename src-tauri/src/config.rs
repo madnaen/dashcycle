@@ -55,6 +55,18 @@ pub struct AppSettings {
     pub developer_mode: bool,
     #[serde(default)]
     pub show_qr_on_tv: bool,
+    #[serde(default = "default_qr_position")]
+    pub qr_position: String,
+    #[serde(default = "default_qr_scale")]
+    pub qr_scale: u16,
+}
+
+fn default_qr_position() -> String {
+    "bottom-right".to_string()
+}
+
+fn default_qr_scale() -> u16 {
+    100
 }
 
 impl Default for AppSettings {
@@ -78,6 +90,8 @@ impl Default for AppSettings {
             pin_code: String::new(),
             developer_mode: false,
             show_qr_on_tv: false,
+            qr_position: default_qr_position(),
+            qr_scale: default_qr_scale(),
         }
     }
 }

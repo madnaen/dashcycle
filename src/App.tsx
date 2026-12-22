@@ -1280,6 +1280,54 @@ export default function App() {
                     />
                   </div>
                 )}
+                {config?.settings.remote_enabled && config?.settings.show_qr_on_tv && (
+                  <div className="grid grid-cols-2 gap-2 pl-2">
+                    <Select
+                      value={config.settings.qr_position ?? 'bottom-right'}
+                      onValueChange={async (val) => {
+                        if (!config) return;
+                        await persistConfig({
+                          ...config,
+                          settings: {
+                            ...config.settings,
+                            qr_position: val as 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left',
+                          },
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="w-full h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="bottom-right">Kanan Bawah</SelectItem>
+                        <SelectItem value="bottom-left">Kiri Bawah</SelectItem>
+                        <SelectItem value="top-right">Kanan Atas</SelectItem>
+                        <SelectItem value="top-left">Kiri Atas</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={String(config.settings.qr_scale ?? 100)}
+                      onValueChange={async (val) => {
+                        if (!config) return;
+                        await persistConfig({
+                          ...config,
+                          settings: { ...config.settings, qr_scale: Number(val) },
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="w-full h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="75">75%</SelectItem>
+                        <SelectItem value="100">100%</SelectItem>
+                        <SelectItem value="125">125%</SelectItem>
+                        <SelectItem value="150">150%</SelectItem>
+                        <SelectItem value="200">200%</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 {config?.settings.remote_enabled && (
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1">

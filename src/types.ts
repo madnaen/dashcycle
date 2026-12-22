@@ -22,6 +22,8 @@ export interface AppSettings {
   pin_code?: string;
   developer_mode?: boolean;
   show_qr_on_tv?: boolean;
+  qr_position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
+  qr_scale?: number;
 }
 
 export interface PlaylistItem {

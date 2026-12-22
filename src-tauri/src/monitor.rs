@@ -252,11 +252,13 @@ pub fn navigate_display(
                 let _ = wv_clone.eval(&script);
             }
             if let Some(sched) = app_clone.try_state::<crate::scheduler::SharedScheduler>() {
-                let (show_qr, port) = {
+                let (show_qr, port, qr_pos, qr_scale) = {
                     let g = sched.lock().await;
                     (
                         g.config.settings.remote_enabled && g.config.settings.show_qr_on_tv,
                         g.config.settings.remote_port,
+                        g.config.settings.qr_position.clone(),
+                        g.config.settings.qr_scale,
                     )
                 };
                 if show_qr {
@@ -273,9 +275,18 @@ pub fn navigate_display(
                         })
                         .unwrap_or_default();
                     let svg_json = serde_json::to_string(&svg_html).unwrap_or_default();
+                    let pos_css = match qr_pos.as_str() {
+                        "top-left" => "top:12px;left:12px;transform-origin:top left",
+                        "top-right" => "top:12px;right:12px;transform-origin:top right",
+                        "bottom-left" => "bottom:12px;left:12px;transform-origin:bottom left",
+                        _ => "bottom:12px;right:12px;transform-origin:bottom right",
+                    };
+                    let scale_val = (qr_scale.clamp(50, 200) as f64) / 100.0;
                     let qr_script = format!(
-                        "(function(){{function ensureQr(){{if(!document.body||document.getElementById('dashcycle-qr'))return;var d=document.createElement('div');d.id='dashcycle-qr';d.style.cssText='position:fixed;bottom:12px;right:12px;z-index:2147483647;background:rgba(9,13,11,0.88);border:1px solid #10b981;border-radius:10px;padding:6px;text-align:center;font-family:system-ui,sans-serif;color:#e6f4ec;box-shadow:0 4px 16px rgba(0,0,0,0.4)';d.innerHTML='<div style=\"border-radius:4px;overflow:hidden;line-height:0\">'+{}+'</div><div style=\"font-size:9px;margin-top:3px;color:#10b981\">Remote</div>';document.body.appendChild(d);}}ensureQr();setInterval(ensureQr,2000);}})();",
-                        svg_json
+                        "(function(){{function ensureQr(){{if(!document.body||document.getElementById('dashcycle-qr'))return;var d=document.createElement('div');d.id='dashcycle-qr';d.style.cssText='position:fixed;{pos};transform:scale({sc});z-index:2147483647;background:rgba(9,13,11,0.88);border:1px solid #10b981;border-radius:10px;padding:6px;text-align:center;font-family:system-ui,sans-serif;color:#e6f4ec;box-shadow:0 4px 16px rgba(0,0,0,0.4)';d.innerHTML='<div style=\"border-radius:4px;overflow:hidden;line-height:0\">'+{svg}+'</div><div style=\"font-size:9px;margin-top:3px;color:#10b981\">Remote</div>';document.body.appendChild(d);}}ensureQr();setInterval(ensureQr,2000);}})();",
+                        pos = pos_css,
+                        sc = scale_val,
+                        svg = svg_json
                     );
                     let _ = wv_clone.eval(&qr_script);
                     let wv_qr2 = wv_clone.clone();
