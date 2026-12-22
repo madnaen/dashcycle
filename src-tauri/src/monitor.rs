@@ -127,7 +127,8 @@ pub fn open_display_window(
         .position(target.x as f64, target.y as f64)
         .inner_size(target.width as f64, target.height as f64)
         .decorations(false)
-        .fullscreen(true)
+        .decorations(false)
+        .fullscreen(!cfg!(target_os = "macos"))
         .skip_taskbar(true)
         .build()
         .map_err(|e| format!("Failed to create display window: {e}"))?;
