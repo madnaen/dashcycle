@@ -230,6 +230,7 @@ pub fn navigate_display(
         let wv_clone = wv.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            let _ = wv_clone.eval("window.open=function(u){if(u)window.location.href=u;return window;};");
             if !css.is_empty() {
                 let escaped = css.replace('\\', "\\\\").replace('`', "\\`");
                 let script = format!(
