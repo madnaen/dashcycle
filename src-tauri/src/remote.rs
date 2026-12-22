@@ -195,6 +195,9 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                         "get_local_ip" => {
                             serde_json::to_string(&get_local_ip()).unwrap_or_else(|_| "null".to_string())
                         }
+                        "get_host_stats" => {
+                            serde_json::to_string(&crate::collect_host_stats()).unwrap_or_else(|_| "null".to_string())
+                        }
                         "play_rotation" => {
                             if let Some(rt) = inner.runtimes.get_mut(&sid) {
                                 rt.status = PlaybackStatus::Playing;

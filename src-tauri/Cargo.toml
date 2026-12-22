@@ -30,6 +30,7 @@ keepawake = "0.6"
 chrono = "0.4"
 qrcode = "0.14"
 include_dir = "0.7"
+sysinfo = "0.33"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

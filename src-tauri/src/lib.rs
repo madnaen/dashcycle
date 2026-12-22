@@ -45,6 +45,41 @@ async fn save_config(
     Ok(())
 }
 
+#[derive(serde::Serialize)]
+pub struct HostStats {
+    pub cpu_percent: f32,
+    pub ram_used_gb: f64,
+    pub ram_total_gb: f64,
+    pub ram_percent: u8,
+    pub uptime_seconds: u64,
+}
+
+pub fn collect_host_stats() -> HostStats {
+    use sysinfo::System;
+    let mut sys = System::new_all();
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
+    let total = sys.total_memory() as f64 / 1_073_741_824.0;
+    let used = sys.used_memory() as f64 / 1_073_741_824.0;
+    let ram_pct = if total > 0.0 {
+        ((used / total) * 100.0).round().clamp(0.0, 100.0) as u8
+    } else {
+        0
+    };
+    HostStats {
+        cpu_percent: sys.global_cpu_usage().round(),
+        ram_used_gb: (used * 10.0).round() / 10.0,
+        ram_total_gb: (total * 10.0).round() / 10.0,
+        ram_percent: ram_pct,
+        uptime_seconds: System::uptime(),
+    }
+}
+
+#[tauri::command]
+fn get_host_stats() -> HostStats {
+    collect_host_stats()
+}
+
 #[tauri::command]
 fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
     let manager = app.autolaunch();
@@ -177,6 +212,7 @@ pub fn run() {
             prev_item,
             jump_to_item,
             force_refresh,
+            get_host_stats,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

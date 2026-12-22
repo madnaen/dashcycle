@@ -130,6 +130,22 @@ export default function App() {
   >('idle');
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [forceFullWeb, setForceFullWeb] = useState(false);
+  const [hostStats, setHostStats] = useState<{
+    cpu_percent: number;
+    ram_used_gb: number;
+    ram_total_gb: number;
+    ram_percent: number;
+    uptime_seconds: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const fetchStats = () => {
+      invoke<typeof hostStats>('get_host_stats').then(setHostStats).catch(() => {});
+    };
+    fetchStats();
+    const iv = window.setInterval(fetchStats, 5000);
+    return () => window.clearInterval(iv);
+  }, []);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -633,6 +649,20 @@ export default function App() {
       <header className="flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <Logo className="h-7 w-7" />
+          {hostStats && (
+            <div className="hidden lg:flex items-center gap-2 text-[11px] font-mono text-muted-foreground bg-muted/40 border rounded-full px-2.5 py-0.5 ml-1">
+              <span>CPU {hostStats.cpu_percent}%</span>
+              <span>•</span>
+              <span>
+                RAM {hostStats.ram_used_gb}/{hostStats.ram_total_gb}GB ({hostStats.ram_percent}%)
+              </span>
+              <span>•</span>
+              <span>
+                Up {Math.floor(hostStats.uptime_seconds / 3600)}h{' '}
+                {Math.floor((hostStats.uptime_seconds % 3600) / 60)}m
+              </span>
+            </div>
+          )}
           <span className="text-sm font-semibold tracking-tight">{t('app.name')}</span>
           <Badge variant={snapshot.status === 'playing' ? 'default' : 'secondary'}>
             {snapshot.status === 'playing' ? t('playback.live') : t('playback.paused')}
