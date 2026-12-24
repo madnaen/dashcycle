@@ -16,6 +16,225 @@ pub fn get_local_ip() -> Option<String> {
     socket.local_addr().ok().map(|addr| addr.ip().to_string())
 }
 
+pub fn effective_remote_url(
+    relay_enabled: bool,
+    relay_url: &str,
+    device_id: &str,
+    port: u16,
+) -> String {
+    let base = relay_url.trim().trim_end_matches('/');
+    let id = device_id.trim();
+    if relay_enabled && !base.is_empty() && !id.is_empty() {
+        format!("{base}/?id={id}")
+    } else {
+        let ip = get_local_ip().unwrap_or_else(|| "127.0.0.1".to_string());
+        format!("http://{ip}:{port}")
+    }
+}
+
+pub fn spawn_relay_client(app: AppHandle, state: SharedScheduler) {
+    tauri::async_runtime::spawn(async move {
+        let client = match reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+        {
+            Ok(c) => c,
+            Err(_) => return,
+        };
+        let mut sleep_secs = 2u64;
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(sleep_secs)).await;
+            let (enabled, relay_url, device_id, payload) = {
+                let inner = state.lock().await;
+                let s = &inner.config.settings;
+                if !s.remote_enabled || !s.remote_relay_enabled || s.remote_relay_url.trim().is_empty() || s.remote_device_id.trim().is_empty() {
+                    sleep_secs = 5;
+                    continue;
+                }
+                let mut snapshots = HashMap::new();
+                for (sid, rt) in &inner.runtimes {
+                    let status = match rt.status {
+                        PlaybackStatus::Playing => "playing",
+                        _ => "paused",
+                    };
+                    let cur_item_id = inner
+                        .config
+                        .screens
+                        .iter()
+                        .find(|sc| &sc.id == sid)
+                        .and_then(|sc| sc.playlist.iter().filter(|i| i.enabled).nth(rt.current_index))
+                        .map(|i| i.id.clone());
+                    snapshots.insert(
+                        sid.clone(),
+                        serde_json::json!({
+                            "screen_id": sid,
+                            "status": status,
+                            "current_index": rt.current_index,
+                            "current_item_id": cur_item_id,
+                            "remaining_seconds": rt.remaining_seconds,
+                            "display_open": true,
+                        }),
+                    );
+                }
+                // Strip login credentials before sending state over the cloud relay.
+                let screens: Vec<serde_json::Value> = inner
+                    .config
+                    .screens
+                    .iter()
+                    .map(|sc| {
+                        let items: Vec<serde_json::Value> = sc
+                            .playlist
+                            .iter()
+                            .filter(|i| i.enabled)
+                            .map(|i| {
+                                serde_json::json!({
+                                    "id": i.id,
+                                    "title": i.title,
+                                    "url": i.url,
+                                    "duration_seconds": i.duration_seconds,
+                                    "enabled": i.enabled,
+                                })
+                            })
+                            .collect();
+                        serde_json::json!({
+                            "id": sc.id,
+                            "name": sc.name,
+                            "display_layout": sc.display_layout,
+                            "playlist": items,
+                        })
+                    })
+                    .collect();
+                let settings = serde_json::json!({
+                    "pin_lock_enabled": s.pin_lock_enabled,
+                    "pin_code": s.pin_code,
+                });
+                let host_stats = crate::collect_host_stats();
+                let payload = serde_json::json!({
+                    "screens": screens,
+                    "settings": settings,
+                    "snapshots": snapshots,
+                    "host_stats": host_stats,
+                });
+                (
+                    true,
+                    s.remote_relay_url.trim().trim_end_matches('/').to_string(),
+                    s.remote_device_id.trim().to_string(),
+                    payload,
+                )
+            };
+            if !enabled {
+                continue;
+            }
+            let url = format!("{relay_url}/api/host/{device_id}/sync");
+            let resp = match client.post(&url).json(&payload).send().await {
+                Ok(r) => r,
+                Err(_) => {
+                    sleep_secs = 6;
+                    continue;
+                }
+            };
+            let body: serde_json::Value = match resp.json().await {
+                Ok(v) => v,
+                Err(_) => {
+                    sleep_secs = 6;
+                    continue;
+                }
+            };
+            let active = body.get("active").and_then(|v| v.as_bool()).unwrap_or(false);
+            sleep_secs = if active { 1 } else { 5 };
+
+            if let Some(cmds) = body.get("commands").and_then(|v| v.as_array()) {
+                for c in cmds {
+                    let cmd = c.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
+                    let sid = c
+                        .get("screen_id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("screen-1")
+                        .to_string();
+                    let args = c.get("args").cloned().unwrap_or(serde_json::Value::Null);
+                    let mut inner = state.lock().await;
+                    match cmd {
+                        "play_rotation" => {
+                            if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                                rt.status = PlaybackStatus::Playing;
+                            }
+                        }
+                        "pause_rotation" | "stop_rotation" => {
+                            if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                                rt.status = PlaybackStatus::Paused;
+                            }
+                        }
+                        "force_refresh" => {
+                            crate::monitor::reload_display(&app, &sid);
+                        }
+                        "next_item" => {
+                            if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                                rt.remaining_seconds = 1;
+                            }
+                        }
+                        "prev_item" => {
+                            let len = inner
+                                .config
+                                .screens
+                                .iter()
+                                .find(|sc| sc.id == sid)
+                                .map(|sc| sc.playlist.iter().filter(|i| i.enabled).count())
+                                .unwrap_or(0);
+                            if len > 0 {
+                                if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                                    rt.current_index = if rt.current_index == 0 {
+                                        len - 1
+                                    } else {
+                                        rt.current_index - 1
+                                    };
+                                    rt.remaining_seconds = 1;
+                                }
+                            }
+                        }
+                        "jump_to_item" => {
+                            let item_id = args.get("itemId").and_then(|v| v.as_str());
+                            let idx_opt = if let Some(id_str) = item_id {
+                                inner.config.screens.iter().find(|sc| sc.id == sid).and_then(|sc| {
+                                    sc.playlist
+                                        .iter()
+                                        .filter(|i| i.enabled)
+                                        .position(|i| i.id == id_str)
+                                })
+                            } else {
+                                args.get("index").and_then(|v| v.as_u64()).map(|n| n as usize)
+                            };
+                            if let Some(idx) = idx_opt {
+                                if let Some(sc) = inner.config.screens.iter().find(|sc| sc.id == sid) {
+                                    let items: Vec<_> = sc.playlist.iter().filter(|i| i.enabled).collect();
+                                    if let Some(it) = items.get(idx) {
+                                        let url = it.url.clone();
+                                        let dur = it.duration_seconds.max(5);
+                                        let zoom = it.zoom_percent;
+                                        let css = it.custom_css.clone();
+                                        let js = it.custom_js.clone();
+                                        let lu = it.login_username.clone();
+                                        let lp = it.login_password.clone();
+                                        if let Some(rt) = inner.runtimes.get_mut(&sid) {
+                                            rt.current_index = idx;
+                                            rt.remaining_seconds = dur;
+                                        }
+                                        crate::monitor::navigate_display(&app, &sid, &url, zoom, &css, &js, &lu, &lp);
+                                    }
+                                }
+                            }
+                        }
+                        "system_power_action" => {
+                            let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("sleep");
+                            let _ = crate::power::execute_power_action(action);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    });
+}
+
 fn mime_type(path: &str) -> &'static str {
     if path.ends_with(".html") {
         "text/html; charset=utf-8"
@@ -179,7 +398,12 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                                     crate::monitor::apply_qr_to_all_displays(
                                         &app_c,
                                         new_cfg.settings.remote_enabled && new_cfg.settings.show_qr_on_tv,
-                                        new_cfg.settings.remote_port,
+                                        &effective_remote_url(
+                                            new_cfg.settings.remote_relay_enabled,
+                                            &new_cfg.settings.remote_relay_url,
+                                            &new_cfg.settings.remote_device_id,
+                                            new_cfg.settings.remote_port,
+                                        ),
                                         &new_cfg.settings.qr_position,
                                         new_cfg.settings.qr_scale,
                                     );

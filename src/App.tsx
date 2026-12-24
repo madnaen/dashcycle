@@ -129,6 +129,7 @@ export default function App() {
     'idle' | 'checking' | 'available' | 'downloading' | 'up-to-date' | 'error'
   >('idle');
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [forceFullWeb, setForceFullWeb] = useState(false);
   const [hostStats, setHostStats] = useState<{
     cpu_percent: number;
@@ -1396,25 +1397,54 @@ export default function App() {
                     }}
                   />
                 </div>
-                {config?.settings.remote_enabled && (
-                  <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-2.5">
-                    <div className="rounded bg-white p-1.5 shrink-0">
-                      <QRCodeSVG
-                        value={`http://${localIp ?? '127.0.0.1'}:${config.settings.remote_port ?? 4321}`}
-                        size={72}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-[11px] font-medium">{t('settings.scanFromPhone')}</p>
-                      <p className="font-mono text-[11px] text-primary break-all">
-                        http://{localIp ?? '127.0.0.1'}:{config.settings.remote_port ?? 4321}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground leading-snug pt-0.5">
-                        Tip: Set static IP di router jika QR ini mau di-print/tempel.
-                      </p>
-                    </div>
-                  </div>
-                )}
+                {config?.settings.remote_enabled && (() => {
+                  const relayOn = config.settings.remote_relay_enabled ?? true;
+                  const relayBase = (config.settings.remote_relay_url || 'https://dashcycle-relay.mgmp-basasunda.workers.dev').replace(/\/+$/, '');
+                  const deviceId = config.settings.remote_device_id || '';
+                  const qrUrl = relayOn && deviceId
+                    ? `${relayBase}/?id=${deviceId}`
+                    : `http://${localIp ?? '127.0.0.1'}:${config.settings.remote_port ?? 4321}`;
+                  return (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1">
+                          <Label htmlFor="cloud-relay" className="text-xs font-normal cursor-pointer">
+                            Cloud Remote (Any Network)
+                          </Label>
+                          <InfoTip text="Aktifkan agar QR Code bisa di-scan dari jaringan mana saja (4G/5G/Wi-Fi berbeda) tanpa satu jaringan LAN. Password login tidak pernah dikirim ke relay." />
+                        </div>
+                        <Switch
+                          id="cloud-relay"
+                          checked={relayOn}
+                          onCheckedChange={async (enabled) => {
+                            await persistConfig({
+                              ...config,
+                              settings: { ...config.settings, remote_relay_enabled: enabled },
+                            });
+                          }}
+                        />
+                      </div>
+                      <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-2.5">
+                        <div className="rounded bg-white p-1.5 shrink-0">
+                          <QRCodeSVG value={qrUrl} size={72} />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <p className="text-[11px] font-medium">
+                            {relayOn ? 'Scan from anywhere (no same Wi-Fi needed)' : t('settings.scanFromPhone')}
+                          </p>
+                          <p className="font-mono text-[11px] text-primary break-all">
+                            {qrUrl}
+                          </p>
+                          {!relayOn && (
+                            <p className="text-[10px] text-muted-foreground leading-snug pt-0.5">
+                              Tip: Set static IP di router jika QR ini mau di-print/tempel.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
                 {config?.settings.remote_enabled && (
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1">
@@ -1678,7 +1708,7 @@ export default function App() {
                 {t('settings.aboutDesc')}
               </p>
               <div className="flex flex-wrap gap-1.5">
-                <Badge variant="secondary">v0.6.4</Badge>
+                <Badge variant="secondary">v0.6.5</Badge>
                 <Badge variant="secondary">MIT License</Badge>
                 <Badge variant="secondary">Rust + Tauri v2</Badge>
                 <Badge variant="secondary">WebView2</Badge>
@@ -1690,13 +1720,15 @@ export default function App() {
                     size="sm"
                     onClick={async () => {
                       try {
+                        setUpdateError(null);
                         setUpdateStatus('downloading');
                         const update = await check();
                         if (update) {
                           await update.downloadAndInstall();
                           await relaunch();
                         }
-                      } catch {
+                      } catch (err) {
+                        setUpdateError(String(err));
                         setUpdateStatus('error');
                       }
                     }}
@@ -1711,6 +1743,7 @@ export default function App() {
                     disabled={updateStatus === 'checking' || updateStatus === 'downloading'}
                     onClick={async () => {
                       try {
+                        setUpdateError(null);
                         setUpdateStatus('checking');
                         const update = await check();
                         if (update) {
@@ -1724,6 +1757,7 @@ export default function App() {
                         if (msg.includes('404') || msg.includes('not found') || msg.includes('release json')) {
                           setUpdateStatus('up-to-date');
                         } else {
+                          setUpdateError(String(err));
                           setUpdateStatus('error');
                         }
                       }
@@ -1741,7 +1775,9 @@ export default function App() {
                   <span className="text-[11px] text-emerald-500">Up to date</span>
                 )}
                 {updateStatus === 'error' && (
-                  <span className="text-[11px] text-destructive">Update check failed</span>
+                  <span className="text-[11px] text-destructive break-all">
+                    Update failed{updateError ? `: ${updateError}` : ''}
+                  </span>
                 )}
               </div>
               )}

@@ -47,6 +47,12 @@ pub struct AppSettings {
     pub remote_compact: bool,
     #[serde(default = "default_remote_port")]
     pub remote_port: u16,
+    #[serde(default = "default_true")]
+    pub remote_relay_enabled: bool,
+    #[serde(default = "default_remote_relay_url")]
+    pub remote_relay_url: String,
+    #[serde(default)]
+    pub remote_device_id: String,
     #[serde(default)]
     pub pin_lock_enabled: bool,
     #[serde(default)]
@@ -79,6 +85,14 @@ fn default_qr_scale() -> u16 {
     100
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_remote_relay_url() -> String {
+    "https://dashcycle-relay.mgmp-basasunda.workers.dev".to_string()
+}
+
 fn default_power_off_time() -> String {
     "18:00".to_string()
 }
@@ -108,6 +122,9 @@ impl Default for AppSettings {
             remote_enabled: false,
             remote_compact: false,
             remote_port: default_remote_port(),
+            remote_relay_enabled: true,
+            remote_relay_url: default_remote_relay_url(),
+            remote_device_id: String::new(),
             pin_lock_enabled: false,
             pin_code: String::new(),
             developer_mode: false,

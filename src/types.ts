@@ -18,6 +18,9 @@ export interface AppSettings {
   remote_enabled?: boolean;
   remote_compact?: boolean;
   remote_port?: number;
+  remote_relay_enabled?: boolean;
+  remote_relay_url?: string;
+  remote_device_id?: string;
   pin_lock_enabled?: boolean;
   pin_code?: string;
   developer_mode?: boolean;

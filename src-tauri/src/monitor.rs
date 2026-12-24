@@ -293,18 +293,22 @@ pub fn navigate_display(
                 let _ = wv_clone.eval(&script);
             }
             if let Some(sched) = app_clone.try_state::<crate::scheduler::SharedScheduler>() {
-                let (show_qr, port, qr_pos, qr_scale) = {
+                let (show_qr, remote_url, qr_pos, qr_scale) = {
                     let g = sched.lock().await;
+                    let s = &g.config.settings;
                     (
-                        g.config.settings.remote_enabled && g.config.settings.show_qr_on_tv,
-                        g.config.settings.remote_port,
-                        g.config.settings.qr_position.clone(),
-                        g.config.settings.qr_scale,
+                        s.remote_enabled && s.show_qr_on_tv,
+                        crate::remote::effective_remote_url(
+                            s.remote_relay_enabled,
+                            &s.remote_relay_url,
+                            &s.remote_device_id,
+                            s.remote_port,
+                        ),
+                        s.qr_position.clone(),
+                        s.qr_scale,
                     )
                 };
                 if show_qr {
-                    let ip = crate::remote::get_local_ip().unwrap_or_else(|| "127.0.0.1".to_string());
-                    let remote_url = format!("http://{ip}:{port}");
                     let svg_html = qrcode::QrCode::new(remote_url.as_bytes())
                         .map(|code| {
                             code.render::<qrcode::render::svg::Color>()
@@ -344,15 +348,13 @@ pub fn navigate_display(
 pub fn apply_qr_to_all_displays(
     app: &AppHandle,
     show_qr: bool,
-    port: u16,
+    remote_url: &str,
     qr_pos: &str,
     qr_scale: u16,
 ) {
     let script = if !show_qr {
         "var el=document.getElementById('dashcycle-qr');if(el)el.remove();".to_string()
     } else {
-        let ip = crate::remote::get_local_ip().unwrap_or_else(|| "127.0.0.1".to_string());
-        let remote_url = format!("http://{ip}:{port}");
         let svg_html = qrcode::QrCode::new(remote_url.as_bytes())
             .map(|code| {
                 code.render::<qrcode::render::svg::Color>()

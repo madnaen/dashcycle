@@ -34,10 +34,16 @@ async fn save_config(
     new_config: AppConfig,
 ) -> Result<(), String> {
     save_config_to_disk(&app, &new_config)?;
+    let remote_url = remote::effective_remote_url(
+        new_config.settings.remote_relay_enabled,
+        &new_config.settings.remote_relay_url,
+        &new_config.settings.remote_device_id,
+        new_config.settings.remote_port,
+    );
     monitor::apply_qr_to_all_displays(
         &app,
         new_config.settings.remote_enabled && new_config.settings.show_qr_on_tv,
-        new_config.settings.remote_port,
+        &remote_url,
         &new_config.settings.qr_position,
         new_config.settings.qr_scale,
     );
@@ -113,7 +119,17 @@ pub fn run() {
             Some(vec![]),
         ))
         .setup(|app| {
-            let cfg = load_config_from_disk(app.handle()).unwrap_or_default();
+            let mut cfg = load_config_from_disk(app.handle()).unwrap_or_default();
+            if cfg.settings.remote_device_id.trim().is_empty() {
+                let ts = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let pid = std::process::id() as u128;
+                let mix = (ts ^ (pid.wrapping_mul(0x9e3779b97f4a7c15))) & 0xffffffff_ffff;
+                cfg.settings.remote_device_id = format!("dc-{:012x}", mix);
+                let _ = save_config_to_disk(app.handle(), &cfg);
+            }
             let mut runtimes = HashMap::new();
 
             for screen in &cfg.screens {
@@ -162,6 +178,7 @@ pub fn run() {
 
             app.manage(shared.clone());
             remote::spawn_remote_server(app.handle().clone(), shared.clone());
+            remote::spawn_relay_client(app.handle().clone(), shared.clone());
             spawn_scheduler(app.handle().clone(), shared);
 
             // System Tray
