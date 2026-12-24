@@ -97,6 +97,45 @@ pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     Ok(result)
 }
 
+const SAME_WINDOW_INIT_SCRIPT: &str = r#"(function(){
+  try {
+    var origOpen = window.open;
+    window.open = function(u) {
+      if (u && typeof u === 'string' && u !== 'about:blank') {
+        window.location.href = u;
+        return window;
+      }
+      if (u && typeof u === 'object' && u.toString) {
+        var s = u.toString();
+        if (s && s !== 'about:blank') {
+          window.location.href = s;
+          return window;
+        }
+      }
+      return origOpen ? origOpen.apply(window, arguments) : window;
+    };
+  } catch (e) {}
+  document.addEventListener('click', function(e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[target]') : null;
+    if (!a) return;
+    var t = (a.getAttribute('target') || '').toLowerCase();
+    if (t && t !== '_self' && a.href && /^https?:/i.test(a.href)) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.location.href = a.href;
+    }
+  }, true);
+  document.addEventListener('submit', function(e) {
+    var f = e.target;
+    if (f && f.getAttribute) {
+      var t = (f.getAttribute('target') || '').toLowerCase();
+      if (t && t !== '_self') {
+        f.setAttribute('target', '_self');
+      }
+    }
+  }, true);
+})();"#;
+
 #[tauri::command]
 pub fn open_display_window(
     app: AppHandle,
@@ -126,7 +165,6 @@ pub fn open_display_window(
         .title(format!("dashcycle - {sid}"))
         .position(target.x as f64, target.y as f64)
         .inner_size(target.width as f64, target.height as f64)
-        .decorations(false)
         .decorations(false)
         .fullscreen(!cfg!(target_os = "macos"))
         .skip_taskbar(true)
@@ -176,7 +214,8 @@ pub fn open_display_window(
             .parse()
             .map_err(|e| format!("Invalid URL '{slot_url}': {e}"))?;
 
-        let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed_url));
+        let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed_url))
+            .initialization_script(SAME_WINDOW_INIT_SCRIPT);
         parent_win
             .add_child(
                 builder,
@@ -226,11 +265,12 @@ pub fn navigate_display(
         let user = login_username.trim().to_string();
         let pass = login_password.to_string();
         let url_owned = url.to_string();
+        let _ = &url_owned;
         let app_clone = app.clone();
         let wv_clone = wv.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-            let _ = wv_clone.eval("window.open=function(u){if(u)window.location.href=u;return window;};");
+            let _ = wv_clone.eval(SAME_WINDOW_INIT_SCRIPT);
             if !css.is_empty() {
                 let escaped = css.replace('\\', "\\\\").replace('`', "\\`");
                 let script = format!(
@@ -372,6 +412,7 @@ pub fn open_login_window(app: AppHandle, url: String) -> Result<(), String> {
         .title("dashcycle - Login")
         .inner_size(960.0, 680.0)
         .center()
+        .initialization_script(SAME_WINDOW_INIT_SCRIPT)
         .build()
         .map_err(|e| format!("Failed to create login window: {e}"))?;
 
