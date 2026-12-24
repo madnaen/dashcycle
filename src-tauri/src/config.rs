@@ -59,6 +59,16 @@ pub struct AppSettings {
     pub qr_position: String,
     #[serde(default = "default_qr_scale")]
     pub qr_scale: u16,
+    #[serde(default)]
+    pub power_schedule_enabled: bool,
+    #[serde(default = "default_power_off_time")]
+    pub power_off_time: String,
+    #[serde(default = "default_power_off_action")]
+    pub power_off_action: String,
+    #[serde(default)]
+    pub power_on_enabled: bool,
+    #[serde(default = "default_power_on_time")]
+    pub power_on_time: String,
 }
 
 fn default_qr_position() -> String {
@@ -67,6 +77,18 @@ fn default_qr_position() -> String {
 
 fn default_qr_scale() -> u16 {
     100
+}
+
+fn default_power_off_time() -> String {
+    "18:00".to_string()
+}
+
+fn default_power_off_action() -> String {
+    "shutdown".to_string()
+}
+
+fn default_power_on_time() -> String {
+    "07:00".to_string()
 }
 
 impl Default for AppSettings {
@@ -92,6 +114,11 @@ impl Default for AppSettings {
             show_qr_on_tv: false,
             qr_position: default_qr_position(),
             qr_scale: default_qr_scale(),
+            power_schedule_enabled: false,
+            power_off_time: default_power_off_time(),
+            power_off_action: default_power_off_action(),
+            power_on_enabled: false,
+            power_on_time: default_power_on_time(),
         }
     }
 }

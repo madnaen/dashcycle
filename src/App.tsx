@@ -1269,6 +1269,116 @@ export default function App() {
                 )}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1">
+                    <Label htmlFor="power-schedule" className="text-xs font-normal cursor-pointer">
+                      Auto Power Off / On
+                    </Label>
+                    <InfoTip text="Matikan/sleep PC otomatis di jam tertentu, dan jadwalkan nyala otomatis (Linux rtcwake, macOS pmset, Windows Wake Timer dari Sleep; Shutdown total di Windows butuh RTC Alarm di BIOS)." />
+                  </div>
+                  <Switch
+                    id="power-schedule"
+                    checked={config?.settings.power_schedule_enabled ?? false}
+                    onCheckedChange={async (enabled) => {
+                      if (!config) return;
+                      await persistConfig({
+                        ...config,
+                        settings: { ...config.settings, power_schedule_enabled: enabled },
+                      });
+                    }}
+                  />
+                </div>
+                {config?.settings.power_schedule_enabled && (
+                  <div className="space-y-2 pl-2 border-l border-border/60">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-muted-foreground w-14 shrink-0">Auto Off</span>
+                      <Input
+                        type="time"
+                        className="h-7 text-xs flex-1"
+                        value={config.settings.power_off_time ?? '18:00'}
+                        onChange={async (e) => {
+                          await persistConfig({
+                            ...config,
+                            settings: { ...config.settings, power_off_time: e.target.value },
+                          });
+                        }}
+                      />
+                      <Select
+                        value={config.settings.power_off_action ?? 'shutdown'}
+                        onValueChange={async (val: 'shutdown' | 'sleep') => {
+                          await persistConfig({
+                            ...config,
+                            settings: { ...config.settings, power_off_action: val },
+                          });
+                        }}
+                      >
+                        <SelectTrigger className="h-7 text-xs w-28">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="shutdown">Shutdown</SelectItem>
+                          <SelectItem value="sleep">Sleep</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="power-on" className="text-[11px] text-muted-foreground cursor-pointer">
+                        Auto On (Wake)
+                      </Label>
+                      <div className="flex items-center gap-2">
+                        {config.settings.power_on_enabled && (
+                          <Input
+                            type="time"
+                            className="h-7 text-xs w-28"
+                            value={config.settings.power_on_time ?? '07:00'}
+                            onChange={async (e) => {
+                              await persistConfig({
+                                ...config,
+                                settings: { ...config.settings, power_on_time: e.target.value },
+                              });
+                            }}
+                          />
+                        )}
+                        <Switch
+                          id="power-on"
+                          checked={config.settings.power_on_enabled ?? false}
+                          onCheckedChange={async (enabled) => {
+                            await persistConfig({
+                              ...config,
+                              settings: { ...config.settings, power_on_enabled: enabled },
+                            });
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-[11px] flex-1"
+                        onClick={() => invoke('system_power_action', { action: 'sleep' })}
+                      >
+                        Sleep Now
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-[11px] flex-1"
+                        onClick={() => invoke('system_power_action', { action: 'restart' })}
+                      >
+                        Restart
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="h-6 px-2 text-[11px] flex-1"
+                        onClick={() => invoke('system_power_action', { action: 'shutdown' })}
+                      >
+                        Shutdown
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
                     <Label htmlFor="lan-remote" className="text-xs font-normal cursor-pointer">
                       {t('settings.lanRemote')} (Port {config?.settings.remote_port ?? 4321})
                     </Label>

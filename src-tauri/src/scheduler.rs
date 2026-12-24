@@ -1,5 +1,6 @@
 use crate::config::{AppConfig, PlaylistItem, ScreenConfig};
 use crate::monitor::{navigate_display, reload_display, screen_window_label};
+use chrono::Local;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -153,10 +154,33 @@ pub fn spawn_scheduler(app: AppHandle, state: SharedScheduler) {
     tauri::async_runtime::spawn(async move {
         let mut ticker = interval(Duration::from_secs(1));
         let mut was_outside_hours = false;
+        let mut last_power_off_minute: Option<String> = None;
         loop {
             ticker.tick().await;
             let mut inner = state.lock().await;
             let mut any_changed = false;
+
+            if inner.config.settings.power_schedule_enabled {
+                let now_hhmm = Local::now().format("%H:%M").to_string();
+                if now_hhmm == inner.config.settings.power_off_time.trim() {
+                    if last_power_off_minute.as_deref() != Some(now_hhmm.as_str()) {
+                        last_power_off_minute = Some(now_hhmm);
+                        if inner.config.settings.power_on_enabled {
+                            if let Err(e) = crate::power::schedule_next_wake(&inner.config.settings.power_on_time) {
+                                eprintln!("[power] Auto-wake schedule failed: {}", e);
+                            }
+                        }
+                        let action = inner.config.settings.power_off_action.clone();
+                        if let Err(e) = crate::power::execute_power_action(&action) {
+                            eprintln!("[power] Scheduled '{}' failed: {}", action, e);
+                        }
+                    }
+                } else {
+                    last_power_off_minute = None;
+                }
+            } else {
+                last_power_off_minute = None;
+            }
 
             if inner.config.settings.active_hours_enabled {
                 let active = is_within_active_hours(

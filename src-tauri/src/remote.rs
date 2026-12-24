@@ -198,6 +198,16 @@ pub fn spawn_remote_server(app: AppHandle, state: SharedScheduler) {
                         "get_host_stats" => {
                             serde_json::to_string(&crate::collect_host_stats()).unwrap_or_else(|_| "null".to_string())
                         }
+                        "system_power_action" => {
+                            let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("shutdown");
+                            match crate::power::execute_power_action(action) {
+                                Ok(_) => "null".to_string(),
+                                Err(e) => {
+                                    eprintln!("[remote] system_power_action failed: {}", e);
+                                    "null".to_string()
+                                }
+                            }
+                        }
                         "play_rotation" => {
                             if let Some(rt) = inner.runtimes.get_mut(&sid) {
                                 rt.status = PlaybackStatus::Playing;

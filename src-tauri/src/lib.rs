@@ -1,5 +1,6 @@
 mod config;
 mod monitor;
+mod power;
 mod scheduler;
 mod remote;
 
@@ -78,6 +79,11 @@ pub fn collect_host_stats() -> HostStats {
 #[tauri::command]
 fn get_host_stats() -> HostStats {
     collect_host_stats()
+}
+
+#[tauri::command]
+fn system_power_action(action: String) -> Result<(), String> {
+    power::execute_power_action(&action)
 }
 
 #[tauri::command]
@@ -213,6 +219,7 @@ pub fn run() {
             jump_to_item,
             force_refresh,
             get_host_stats,
+            system_power_action,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

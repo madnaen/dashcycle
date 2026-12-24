@@ -24,6 +24,11 @@ export interface AppSettings {
   show_qr_on_tv?: boolean;
   qr_position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
   qr_scale?: number;
+  power_schedule_enabled?: boolean;
+  power_off_time?: string;
+  power_off_action?: 'shutdown' | 'sleep';
+  power_on_enabled?: boolean;
+  power_on_time?: string;
 }
 
 export interface PlaylistItem {
